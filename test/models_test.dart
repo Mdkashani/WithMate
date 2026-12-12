@@ -109,9 +109,14 @@ void main() {
     );
     final calendarEvent = CalendarEvent(
       date: now,
-      type: 'personal',
-      impact: 'positive',
-      source: 'user',
+      type: 'city_closure',
+      impact: 'closure',
+      source: 'test authority',
+      scope: 'city',
+      status: 'confirmed-official',
+      sourceUrl: 'https://example.invalid/notice',
+      verifiedAt: now,
+      region: 'Tehran',
     );
     final insights = AiInsights(
       lastQualitativeNotes: const ['busy roads'],
@@ -175,7 +180,10 @@ void main() {
     expect((box.get('goal') as UserGoal).isComplete, isFalse);
     expect((box.get('summary') as DailySummary).netIncome, 240000);
     expect((box.get('checkIn') as CheckIn).trips, 1);
-    expect((box.get('calendarEvent') as CalendarEvent).type, 'personal');
+    final savedCalendarEvent = box.get('calendarEvent') as CalendarEvent;
+    expect(savedCalendarEvent.type, 'city_closure');
+    expect(savedCalendarEvent.region, 'Tehran');
+    expect(savedCalendarEvent.status, 'confirmed-official');
     expect((box.get('insights') as AiInsights).hasEnoughTrips, isTrue);
     expect((box.get('rejectedTrip') as RejectedTrip).reason, 'lowFare');
     expect(
