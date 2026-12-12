@@ -58,3 +58,8 @@ The 1405 source does not establish a complete validated dataset for every year f
 - The initial particulate warning uses PM10-specific US AQI >=101 (the start of the “unhealthy for sensitive groups” band) as an operational caution trigger. It is labelled as elevated particulate matter / possible dust, not proof of a dust storm. The separate CAMS dust variable remains available for later calibrated regional thresholds.
 - Global model resolution can be coarser than local street conditions. Do not present modelled forecasts as station observations or as a guarantee of conditions on a particular road.
 - Source documentation: https://open-meteo.com/en/docs/air-quality-api
+
+
+## Build-toolchain compatibility decision
+
+The initial `pubspec.yaml` SDK floor of Dart 3.0 could not resolve the selected published Neshan Maps Flutter SDK: its dependency graph requires Geolocator 14.x, and the published Neshan package line requires Dart 3.10 or newer. The project therefore raises its Dart lower bound to 3.10 and uses Geolocator 14.x. This is a compatibility correction based on Pub's dependency solver, not a feature change. CI must still confirm dependency resolution, analysis and tests after the change.
