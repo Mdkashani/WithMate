@@ -52,8 +52,7 @@ class DailySummaryAdapter extends TypeAdapter<DailySummary> {
 
   @override
   void write(BinaryWriter writer, DailySummary obj) {
-    writer
-      ..writeByte(10);
+    writer.writeByte(10);
     writer.write(obj.date);
     writer.write(obj.totalTrips);
     writer.write(obj.totalEarnings);
