@@ -113,11 +113,13 @@ class WeatherService {
     }
     if (cached != null && current.difference(cached.fetchedAt) <= cacheTtl &&
         cached.hours.isNotEmpty) {
-      return WeatherForecast(
-        latitude: cached.latitude, longitude: cached.longitude,
-        fetchedAt: cached.fetchedAt, hours: _nextSixHours(cached.hours, current),
-        isCached: true,
-      );
+      final remaining = _nextSixHours(cached.hours, current);
+      if (remaining.isNotEmpty) {
+        return WeatherForecast(
+          latitude: cached.latitude, longitude: cached.longitude,
+          fetchedAt: cached.fetchedAt, hours: remaining, isCached: true,
+        );
+      }
     }
 
     try {
