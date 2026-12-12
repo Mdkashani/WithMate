@@ -117,6 +117,7 @@ void main() {
       sourceUrl: 'https://example.invalid/notice',
       verifiedAt: now,
       region: 'Tehran',
+      sourceType: 'official',
     );
     final insights = AiInsights(
       lastQualitativeNotes: const ['busy roads'],
