@@ -50,3 +50,11 @@ For WithMate, operational closures and rider safety warnings take precedence ove
 Specific distinction: the 1405 calendar lists 9 Esfand as the public holiday for the martyrdom of Imam Ali. The later-announced observance “روز حماسه دفاع از ایران” on 9 Esfand is a separate calendar label; the news report does not establish an additional public-holiday closure for that observance. Keep the holiday flag tied to the official calendar/closure instrument, not the presence of a new observance.
 
 The 1405 source does not establish a complete validated dataset for every year from 1400 through 1410. Missing years must remain marked as awaiting verified source data; do not generate plausible-looking holiday lists.
+
+
+## Weather data interpretation
+
+- Open-Meteo Weather and Air Quality endpoints are forecast/model products, not direct roadside sensor measurements. The Air Quality API documents PM10, PM2.5 and dust as hourly concentrations in μg/m³, and exposes pollutant-specific AQI values. Forecast source/model and last-fetch time must be visible in the product.
+- The initial particulate warning uses PM10-specific US AQI >=101 (the start of the “unhealthy for sensitive groups” band) as an operational caution trigger. It is labelled as elevated particulate matter / possible dust, not proof of a dust storm. The separate CAMS dust variable remains available for later calibrated regional thresholds.
+- Global model resolution can be coarser than local street conditions. Do not present modelled forecasts as station observations or as a guarantee of conditions on a particular road.
+- Source documentation: https://open-meteo.com/en/docs/air-quality-api
