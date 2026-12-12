@@ -77,9 +77,9 @@ class CalendarClosureService {
         case ClosureScope.nationwide:
           return true;
         case ClosureScope.province:
-          return province != null && event.impact == province;
+          return province != null && event.region == province;
         case ClosureScope.city:
-          return city != null && event.impact == city;
+          return city != null && event.region == city;
         case ClosureScope.institution:
           return institution != null && event.affectedInstitutions.contains(institution);
         default:
