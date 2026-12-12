@@ -28,7 +28,7 @@ void main() {
     final times = List.generate(7, (i) => DateTime(2026, 3, 21, 8 + i).toIso8601String());
     final client = MockClient((request) async {
       requests++;
-      if (request.host == 'api.open-meteo.com') {
+      if (request.url.host == 'api.open-meteo.com') {
         return http.Response(jsonEncode({'hourly': {
           'time': times,
           'temperature_2m': [10,11,12,13,14,15,16],
