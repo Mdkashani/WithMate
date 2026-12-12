@@ -33,6 +33,13 @@ void main() {
     );
     await closures.saveNewsLead(event);
     expect(closures.closuresOn(DateTime(2026, 12, 20), city: 'Tehran'), isEmpty);
+    expect(event.changeHistory, hasLength(1));
+    event.source = 'Tehran Governor Office';
+    event.sourceType = 'official';
+    await closures.updateStatus(event, ClosureStatus.confirmedOfficial,
+        verifiedAt: DateTime(2026, 12, 19, 19));
+    expect(closures.closuresOn(DateTime(2026, 12, 20), city: 'Tehran'), hasLength(1));
+    expect(event.changeHistory, hasLength(2));
   });
 
   test('confirmed closure requires source and verification timestamp', () async {
