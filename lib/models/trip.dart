@@ -19,10 +19,9 @@ class Trip extends HiveObject {
     required this.area,
     required this.rank,
     required this.hourlyEarnings,
-    required this.totalTimeMinutes = 0,
-    required this.totalDistanceKm = 0.0,
+    this.totalTimeMinutes = 0,
+    this.totalDistanceKm = 0.0,
   });
-
 }
 
 class TripAdapter extends TypeAdapter<Trip> {
@@ -35,11 +34,6 @@ class TripAdapter extends TypeAdapter<Trip> {
     final values = <dynamic>[
       for (var i = 0; i < fieldCount; i++) reader.read(),
     ];
-    if (values.length < 9) {
-      throw HiveError(
-        'Trip record is incomplete: expected 9 fields, got ${values.length}.',
-      );
-    }
     return Trip(
       id: values[0] as String,
       fare: (values[1] as num).toDouble(),
@@ -48,8 +42,8 @@ class TripAdapter extends TypeAdapter<Trip> {
       area: values[4] as String,
       rank: values[5] as String,
       hourlyEarnings: (values[6] as num).toDouble(),
-      totalTimeMinutes: values[7] as int,
-      totalDistanceKm: (values[8] as num).toDouble(),
+      totalTimeMinutes: values.length > 7 ? values[7] as int : 0,
+      totalDistanceKm: values.length > 8 ? (values[8] as num).toDouble() : 0.0,
     );
   }
 
