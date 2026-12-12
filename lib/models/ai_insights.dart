@@ -36,22 +36,22 @@ class AiInsights extends HiveObject {
   bool hasEnoughTrips;
 
   AiInsights({
-    required this.bestHour,
-    required this.bestArea,
-    required this.bestWeekday,
-    required this.energyDipHour,
-    required this.challengeSuccessRate,
-    required this.averageDailyIncome,
-    required this.averageWeeklyIncome,
-    required this.averageMonthlyIncome,
-    required this.shortTripAverageHourlyEarnings,
-    required this.longTripAverageHourlyEarnings,
-    required this.topRejectionReason,
-    required this.topRejectionShare,
-    required this.averageLowFare,
-    required this.averageFarOriginDistance,
-    required this.rejectionPeakHour,
-    required this.rejectionPeakWeekday,
+    this.bestHour,
+    this.bestArea,
+    this.bestWeekday,
+    this.energyDipHour,
+    this.challengeSuccessRate,
+    this.averageDailyIncome,
+    this.averageWeeklyIncome,
+    this.averageMonthlyIncome,
+    this.shortTripAverageHourlyEarnings,
+    this.longTripAverageHourlyEarnings,
+    this.topRejectionReason,
+    this.topRejectionShare,
+    this.averageLowFare,
+    this.averageFarOriginDistance,
+    this.rejectionPeakHour,
+    this.rejectionPeakWeekday,
     required this.lastQualitativeNotes,
     required this.topQualitativeKeywords,
     required this.lowFareRejectionCount,
@@ -60,9 +60,9 @@ class AiInsights extends HiveObject {
     required this.otherRejectionCount,
     required this.shortTripCount,
     required this.longTripCount,
-    required this.averageEnergyLevel,
-    required this.bestHourAverageEarnings,
-    required this.bestAreaAverageFare,
+    this.averageEnergyLevel,
+    this.bestHourAverageEarnings,
+    this.bestAreaAverageFare,
     required this.totalTrackedDays,
     required this.totalTrackedTrips,
     required this.totalRejections,
@@ -70,7 +70,6 @@ class AiInsights extends HiveObject {
     required this.hasEnoughDays,
     required this.hasEnoughTrips,
   });
-
 }
 
 class AiInsightsAdapter extends TypeAdapter<AiInsights> {
@@ -83,11 +82,6 @@ class AiInsightsAdapter extends TypeAdapter<AiInsights> {
     final values = <dynamic>[
       for (var i = 0; i < fieldCount; i++) reader.read(),
     ];
-    if (values.length < 33) {
-      throw HiveError(
-        'AiInsights record is incomplete: expected 33 fields, got ${values.length}.',
-      );
-    }
     return AiInsights(
       bestHour: values[0] as String?,
       bestArea: values[1] as String?,
