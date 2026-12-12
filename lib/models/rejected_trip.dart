@@ -37,8 +37,7 @@ class RejectedTripAdapter extends TypeAdapter<RejectedTrip> {
 
   @override
   void write(BinaryWriter writer, RejectedTrip obj) {
-    writer
-      ..writeByte(5);
+    writer.writeByte(5);
     writer.write(obj.timestamp);
     writer.write(obj.origin);
     writer.write(obj.fare);
