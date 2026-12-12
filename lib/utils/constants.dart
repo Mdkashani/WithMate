@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'dart:ui' show Color;
 
 /// Stable Hive box names and model type IDs.
 class HiveBoxes {
