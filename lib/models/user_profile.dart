@@ -61,8 +61,7 @@ class UserProfileAdapter extends TypeAdapter<UserProfile> {
 
   @override
   void write(BinaryWriter writer, UserProfile obj) {
-    writer
-      ..writeByte(11);
+    writer.writeByte(11);
     writer.write(obj.name);
     writer.write(obj.country);
     writer.write(obj.city);
