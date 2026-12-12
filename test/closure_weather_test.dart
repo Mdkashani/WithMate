@@ -50,7 +50,7 @@ void main() {
 
   test('weather alerts distinguish rain, wind, cold and dust', () {
     final time = DateTime(2026, 12, 12, 9);
-    const forecast = WeatherForecast(
+    final forecast = WeatherForecast(
       latitude: 35.7, longitude: 51.4, fetchedAt: time,
       isCached: false,
       hours: [WeatherHour(
