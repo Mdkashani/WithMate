@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 
-void main() {
+import 'services/weather_morning_scheduler.dart';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await WeatherMorningScheduler.initializeAndSchedule();
+  } catch (_) {
+    // Permission and device-specific alarm failures must not block app launch.
+  }
   runApp(const WithMateBootstrapApp());
 }
 
