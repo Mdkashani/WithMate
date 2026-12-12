@@ -21,7 +21,7 @@ class RankedTripResult {
 /// timing flow. It never accepts or interacts with another delivery app.
 class TripSessionService {
   TripSessionService({required this.trips, required this.rejectedTrips, Uuid? uuid})
-      : _uuid = uuid ?? Uuid();
+      : _uuid = uuid ?? const Uuid();
 
   final Box<dynamic> trips;
   final Box<dynamic> rejectedTrips;
