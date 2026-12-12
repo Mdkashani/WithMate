@@ -14,6 +14,7 @@ class CalendarEvent extends HiveObject {
   DateTime? effectiveUntil;
   List<String> affectedInstitutions;
   String region;
+  String sourceType;
 
   CalendarEvent({
     required this.date,
@@ -27,6 +28,7 @@ class CalendarEvent extends HiveObject {
     this.effectiveUntil,
     this.affectedInstitutions = const [],
     this.region = '',
+    this.sourceType = 'user',
   });
 }
 
@@ -57,13 +59,14 @@ class CalendarEventAdapter extends TypeAdapter<CalendarEvent> {
           ? (values[9] as List).cast<String>()
           : const [],
       region: values.length > 10 ? values[10] as String : '',
+      sourceType: values.length > 11 ? values[11] as String : 'user',
     );
   }
 
   @override
   void write(BinaryWriter writer, CalendarEvent obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(12)
       ..write(obj.date)
       ..write(obj.type)
       ..write(obj.impact)
@@ -74,6 +77,7 @@ class CalendarEventAdapter extends TypeAdapter<CalendarEvent> {
       ..write(obj.verifiedAt)
       ..write(obj.effectiveUntil)
       ..write(obj.affectedInstitutions)
-      ..write(obj.region);
+      ..write(obj.region)
+      ..write(obj.sourceType);
   }
 }
