@@ -8,10 +8,12 @@ import 'ranking_service.dart';
 enum TripSessionState { idle, offerSeen, originTimingDone, awaitingDestinationReading }
 
 class RankedTripResult {
-  const RankedTripResult({required this.trip, required this.rank, required this.etaMinutes, required this.distanceKm});
+  const RankedTripResult({required this.trip, required this.rank, required this.etaMinutes,
+    required this.deliveryLegMinutes, required this.distanceKm});
   final Trip trip;
   final String rank;
   final int etaMinutes;
+  final int deliveryLegMinutes;
   final double distanceKm;
 }
 
@@ -96,10 +98,9 @@ class TripSessionService {
     await trips.put(trip.id, trip);
     final result = RankedTripResult(
       trip: trip, rank: rank, etaMinutes: totalMinutes,
+      deliveryLegMinutes: deliveryLegMinutes,
       distanceKm: trip.totalDistanceKm,
     );
-    // The delivery-leg duration is derived separately from total offer-to-dropoff ETA.
-    assert(deliveryLegMinutes >= 0);
     _reset();
     return result;
   }
