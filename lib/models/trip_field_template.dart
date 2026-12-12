@@ -9,6 +9,9 @@ class TripFieldTemplate extends HiveObject {
   double fareXRatio;
   double fareYRatio;
   int confirmedCount;
+  int originConfirmedCount;
+  int destinationConfirmedCount;
+  int fareConfirmedCount;
 
   TripFieldTemplate({
     required this.appPackage,
@@ -19,8 +22,13 @@ class TripFieldTemplate extends HiveObject {
     required this.fareXRatio,
     required this.fareYRatio,
     required this.confirmedCount,
+    this.originConfirmedCount = 0,
+    this.destinationConfirmedCount = 0,
+    this.fareConfirmedCount = 0,
   });
 
+  bool get isLearned => originConfirmedCount >= 3 &&
+      destinationConfirmedCount >= 3 && fareConfirmedCount >= 3;
 }
 
 class TripFieldTemplateAdapter extends TypeAdapter<TripFieldTemplate> {
@@ -34,9 +42,7 @@ class TripFieldTemplateAdapter extends TypeAdapter<TripFieldTemplate> {
       for (var i = 0; i < fieldCount; i++) reader.read(),
     ];
     if (values.length < 8) {
-      throw HiveError(
-        'TripFieldTemplate record is incomplete: expected 8 fields, got ${values.length}.',
-      );
+      throw HiveError('TripFieldTemplate record is incomplete: expected 8 fields, got ${values.length}.');
     }
     return TripFieldTemplate(
       appPackage: values[0] as String,
@@ -47,20 +53,26 @@ class TripFieldTemplateAdapter extends TypeAdapter<TripFieldTemplate> {
       fareXRatio: (values[5] as num).toDouble(),
       fareYRatio: (values[6] as num).toDouble(),
       confirmedCount: values[7] as int,
+      originConfirmedCount: values.length > 8 ? values[8] as int : 0,
+      destinationConfirmedCount: values.length > 9 ? values[9] as int : 0,
+      fareConfirmedCount: values.length > 10 ? values[10] as int : 0,
     );
   }
 
   @override
   void write(BinaryWriter writer, TripFieldTemplate obj) {
     writer
-      ..writeByte(8);
-    writer.write(obj.appPackage);
-    writer.write(obj.originXRatio);
-    writer.write(obj.originYRatio);
-    writer.write(obj.destinationXRatio);
-    writer.write(obj.destinationYRatio);
-    writer.write(obj.fareXRatio);
-    writer.write(obj.fareYRatio);
-    writer.write(obj.confirmedCount);
+      ..writeByte(11)
+      ..write(obj.appPackage)
+      ..write(obj.originXRatio)
+      ..write(obj.originYRatio)
+      ..write(obj.destinationXRatio)
+      ..write(obj.destinationYRatio)
+      ..write(obj.fareXRatio)
+      ..write(obj.fareYRatio)
+      ..write(obj.confirmedCount)
+      ..write(obj.originConfirmedCount)
+      ..write(obj.destinationConfirmedCount)
+      ..write(obj.fareConfirmedCount);
   }
 }
