@@ -59,7 +59,7 @@ void main() {
         dust: 120,
       )],
     );
-    final alerts = WeatherAlertService(
+    final alerts = const WeatherAlertService(
       thresholds: const WeatherAlertThresholds(dustUgM3: 100),
     ).evaluate(forecast);
     expect(alerts.map((alert) => alert.code), containsAll(['rain', 'strongWind', 'cold', 'dust']));
