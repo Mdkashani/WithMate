@@ -99,6 +99,8 @@ class WeatherService {
   final http.Client _client;
   final Duration cacheTtl;
 
+  void close() => _client.close();
+
   Future<WeatherForecast> fetchSixHourForecast({
     required double latitude,
     required double longitude,
