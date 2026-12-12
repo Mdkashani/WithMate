@@ -5,28 +5,32 @@ import '../utils/constants.dart';
 
 class EnergyService {
   EnergyService(this._box);
-  final Box<EnergyState> _box;
+  final Box<dynamic> _box;
   static const String _key = 'single';
 
   Future<EnergyState> current({DateTime? now}) async {
-    final state = _box.get(_key) ?? EnergyState(level: 80, lastUpdated: now ?? DateTime.now());
     final currentTime = now ?? DateTime.now();
+    final existing = _box.get(_key);
+    final state = existing is EnergyState
+        ? existing
+        : EnergyState(level: 80, lastUpdated: currentTime);
     final elapsedHours = currentTime.difference(state.lastUpdated).inMinutes / 60;
     if (elapsedHours > 0) {
       state.level = (state.level - elapsedHours * 2.5).round().clamp(0, 100);
       state.lastUpdated = currentTime;
-      await state.save();
-      if (!_box.containsKey(_key)) await _box.put(_key, state);
+    }
+    if (existing is! EnergyState || elapsedHours > 0) {
+      await _box.put(_key, state);
     }
     return state;
   }
 
   Future<EnergyState> adjust(int amount, {DateTime? now}) async {
-    final state = await current(now: now);
+    final currentTime = now ?? DateTime.now();
+    final state = await current(now: currentTime);
     state.level = (state.level + amount).clamp(0, 100);
-    state.lastUpdated = now ?? DateTime.now();
-    await state.save();
-    if (!_box.containsKey(_key)) await _box.put(_key, state);
+    state.lastUpdated = currentTime;
+    await _box.put(_key, state);
     return state;
   }
 
