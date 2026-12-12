@@ -10,11 +10,10 @@ class RejectedTrip extends HiveObject {
   RejectedTrip({
     required this.timestamp,
     required this.origin,
-    required this.fare,
+    this.fare,
     required this.reason,
-    required this.myDistanceToOrigin,
+    this.myDistanceToOrigin,
   });
-
 }
 
 class RejectedTripAdapter extends TypeAdapter<RejectedTrip> {
@@ -27,11 +26,6 @@ class RejectedTripAdapter extends TypeAdapter<RejectedTrip> {
     final values = <dynamic>[
       for (var i = 0; i < fieldCount; i++) reader.read(),
     ];
-    if (values.length < 5) {
-      throw HiveError(
-        'RejectedTrip record is incomplete: expected 5 fields, got ${values.length}.',
-      );
-    }
     return RejectedTrip(
       timestamp: values[0] as DateTime,
       origin: values[1] as String,
