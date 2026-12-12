@@ -38,3 +38,15 @@ Ship the latest validated calendar dataset with the app and cache subsequent upd
 
 ## Product priority
 For WithMate, operational closures and rider safety warnings take precedence over decorative calendar content and non-operational commemorative metadata.
+
+
+## Initial source register (reviewed 2026-12-12)
+
+| Source | Use | Classification |
+|---|---|---|
+| University of Tehran Geophysics Institute Calendar Center, official 1405 calendar PDF: https://www.avazehgostar.com/file/pdf/calendar_1405 | Baseline dates and public-holiday labels for 1405 | Official calendar document; verify the PDF against the issuing institution before importing records |
+| Tasnim report dated 1405/09/17 on the decree adding new calendar observances: https://newsmedia.tasnimnews.ir/fa/news/1405/09/17/3768404 | Discover newly announced observances and trigger review | News report about an announced decree; not evidence that each observance is a public holiday |
+
+Specific distinction: the 1405 calendar lists 9 Esfand as the public holiday for the martyrdom of Imam Ali. The later-announced observance “روز حماسه دفاع از ایران” on 9 Esfand is a separate calendar label; the news report does not establish an additional public-holiday closure for that observance. Keep the holiday flag tied to the official calendar/closure instrument, not the presence of a new observance.
+
+The 1405 source does not establish a complete validated dataset for every year from 1400 through 1410. Missing years must remain marked as awaiting verified source data; do not generate plausible-looking holiday lists.
