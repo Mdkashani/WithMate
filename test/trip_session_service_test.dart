@@ -36,6 +36,7 @@ void main() {
         timeToDestinationMinutes: 35, distanceToDestinationKm: 11);
     expect(result.trip.totalTimeMinutes, 35);
     expect(result.trip.totalDistanceKm, 11);
+    expect(result.deliveryLegMinutes, 25);
     expect(result.trip.rank, 'gold');
     expect(trips.length, 1);
     expect(session.state, TripSessionState.idle);
@@ -45,7 +46,7 @@ void main() {
     session.beginOffer(origin: 'Vanak', fare: 20000, area: 'Tehran', hourlyGoal: 100000);
     await session.reject(reason: 'lowFare');
     expect(rejected.length, 1);
-    expect(trips, isEmpty);
+    expect(trips.length, 0);
     expect(session.state, TripSessionState.idle);
   });
 }
