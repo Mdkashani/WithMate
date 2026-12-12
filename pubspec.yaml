@@ -4,7 +4,7 @@ publish_to: "none"
 version: 0.1.0+1
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: ">=3.10.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -13,7 +13,7 @@ dependencies:
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   uuid: ^4.3.3
-  geolocator: ^13.0.2
+  geolocator: ^14.0.2
   geocoding: ^3.0.0
   flutter_local_notifications: ^17.2.1
   timezone: ^0.9.4
