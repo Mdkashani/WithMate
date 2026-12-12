@@ -34,8 +34,7 @@ class UserQualitativePatternAdapter extends TypeAdapter<UserQualitativePattern> 
 
   @override
   void write(BinaryWriter writer, UserQualitativePattern obj) {
-    writer
-      ..writeByte(2);
+    writer.writeByte(2);
     writer.write(obj.timestamp);
     writer.write(obj.text);
   }
