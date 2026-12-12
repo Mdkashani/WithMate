@@ -14,9 +14,8 @@ class Challenge extends HiveObject {
     required this.reward,
     required this.deadline,
     required this.isActive,
-    required this.completedTrips = 0,
+    this.completedTrips = 0,
   });
-
 }
 
 class ChallengeAdapter extends TypeAdapter<Challenge> {
@@ -29,18 +28,13 @@ class ChallengeAdapter extends TypeAdapter<Challenge> {
     final values = <dynamic>[
       for (var i = 0; i < fieldCount; i++) reader.read(),
     ];
-    if (values.length < 6) {
-      throw HiveError(
-        'Challenge record is incomplete: expected 6 fields, got ${values.length}.',
-      );
-    }
     return Challenge(
       id: values[0] as String,
       requiredTrips: values[1] as int,
       reward: (values[2] as num).toDouble(),
       deadline: values[3] as DateTime,
       isActive: values[4] as bool,
-      completedTrips: values[5] as int,
+      completedTrips: values.length > 5 ? values[5] as int : 0,
     );
   }
 
