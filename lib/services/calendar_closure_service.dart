@@ -106,5 +106,5 @@ class CalendarClosureService {
   }
 
   String _keyFor(CalendarEvent event) =>
-      '${event.date.toIso8601String()}|${event.scope}|${event.type}|${event.source}';
+      '${event.date.toIso8601String()}|${event.scope}|${event.type}|${event.region}';
 }
