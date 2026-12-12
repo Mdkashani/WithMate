@@ -46,7 +46,7 @@ void main() {
     final event = CalendarEvent(
       date: DateTime(2026, 12, 20), type: 'city_closure', impact: 'closure',
       source: 'Governor office', scope: ClosureScope.city, region: 'Tehran',
-      status: ClosureStatus.confirmedOfficial,
+      sourceType: 'official', status: ClosureStatus.confirmedOfficial,
     );
     await expectLater(closures.save(event), throwsArgumentError);
     event.verifiedAt = DateTime(2026, 12, 19, 18);
