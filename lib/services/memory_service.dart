@@ -2,9 +2,10 @@ import 'dart:convert';
 
 import 'package:hive/hive.dart';
 
+import '../models/check_in.dart';
 import '../models/daily_summary.dart';
 import '../models/trip.dart';
-import '../services/jalali_date.dart';
+import 'jalali_date.dart';
 
 class MemoryService {
   MemoryService({required this.trips, required this.checkIns, required this.summaries})
@@ -27,8 +28,15 @@ class MemoryService {
     final end = start.add(const Duration(days: 1));
     final todayTrips = _trips.values.whereType<Trip>().where((trip) =>
         !trip.timestamp.isBefore(start) && trip.timestamp.isBefore(end)).toList();
-    final earnings = todayTrips.fold<double>(0, (sum, trip) => sum + trip.fare);
-    final averageFare = todayTrips.isEmpty ? 0.0 : earnings / todayTrips.length;
+    final todayCheckIns = _checkIns.values.whereType<CheckIn>().where((entry) =>
+        !entry.timestamp.isBefore(start) && entry.timestamp.isBefore(end)).toList();
+    final totalTrips = todayTrips.isNotEmpty
+        ? todayTrips.length
+        : todayCheckIns.fold<int>(0, (sum, entry) => sum + entry.trips);
+    final earnings = todayTrips.isNotEmpty
+        ? todayTrips.fold<double>(0, (sum, trip) => sum + trip.fare)
+        : todayCheckIns.fold<double>(0, (sum, entry) => sum + entry.earnings);
+    final averageFare = totalTrips == 0 ? 0.0 : earnings / totalTrips;
     final hourly = <int, List<double>>{};
     final ranks = <String, int>{};
     for (final trip in todayTrips) {
@@ -56,7 +64,7 @@ class MemoryService {
         '${jalali.day.toString().padLeft(2, '0')}';
     final summary = DailySummary(
       date: dateKey,
-      totalTrips: todayTrips.length,
+      totalTrips: totalTrips,
       totalEarnings: earnings,
       totalReward: totalReward,
       deductions: deductions,
