@@ -36,6 +36,7 @@ class CalendarClosureService {
   }
 
   Future<void> saveNewsLead(CalendarEvent event) async {
+    _appendHistory(event, ClosureStatus.reportedUnverified);
     event.status = ClosureStatus.reportedUnverified;
     event.sourceType = 'news';
     await _box.put(_keyFor(event), event);
@@ -55,6 +56,7 @@ class CalendarClosureService {
         (event.sourceType != 'official' || event.source.trim().isEmpty || verifiedAt == null)) {
       throw ArgumentError('Official confirmation requires source and verification time.');
     }
+    _appendHistory(event, status, verifiedAt: verifiedAt);
     event.status = status;
     event.verifiedAt = verifiedAt ?? event.verifiedAt;
     await _box.put(_keyFor(event), event);
@@ -87,6 +89,20 @@ class CalendarClosureService {
           return false;
       }
     }).toList(growable: false);
+  }
+
+  void _appendHistory(CalendarEvent event, String nextStatus, {DateTime? verifiedAt}) {
+    event.changeHistory = [
+      ...event.changeHistory,
+      {
+        'previousStatus': event.status,
+        'newStatus': nextStatus,
+        'changedAt': DateTime.now(),
+        'source': event.source,
+        'sourceType': event.sourceType,
+        if (verifiedAt != null) 'verifiedAt': verifiedAt,
+      },
+    ];
   }
 
   String _keyFor(CalendarEvent event) =>
