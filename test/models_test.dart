@@ -128,6 +128,8 @@ void main() {
       totalQualitativeNotes: 5,
       hasEnoughDays: true,
       hasEnoughTrips: true,
+      hasEnoughRejections: true,
+      hasEnoughQualitativeNotes: true,
     );
     final rejectedTrip = RejectedTrip(
       timestamp: now,
