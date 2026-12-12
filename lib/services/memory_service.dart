@@ -8,12 +8,10 @@ import '../models/trip.dart';
 import 'jalali_date.dart';
 
 class MemoryService {
-  MemoryService({required this.trips, required this.checkIns, required this.summaries})
+  MemoryService({required Box<dynamic> trips, required Box<dynamic> checkIns,
+    required Box<dynamic> summaries})
       : _trips = trips, _checkIns = checkIns, _summaries = summaries;
 
-  final Box<dynamic> trips;
-  final Box<dynamic> checkIns;
-  final Box<dynamic> summaries;
   final Box<dynamic> _trips;
   final Box<dynamic> _checkIns;
   final Box<dynamic> _summaries;
