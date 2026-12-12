@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:withmate/models/model_adapters.dart';
 import 'package:withmate/models/trip.dart';
+import 'package:withmate/services/jalali_date.dart';
 import 'package:withmate/services/memory_service.dart';
 import 'package:withmate/services/ranking_service.dart';
 import 'package:withmate/services/template_learning_service.dart';
@@ -62,15 +63,17 @@ void main() {
     final trips = await Hive.openBox<dynamic>('trips');
     final checkIns = await Hive.openBox<dynamic>('checkins');
     final summaries = await Hive.openBox<dynamic>('summaries');
-    final now = DateTime(2026, 3, 21, 10);
+    final currentYear = JalaliDate.currentJalaliYear;
+    final now = JalaliDate.toGregorian(currentYear, 1, 1).add(const Duration(hours: 10));
+    final expectedDate = '${currentYear.toString().padLeft(4, '0')}-01-01';
     await trips.put('t1', Trip(id: 't1', fare: 90000, timestamp: now,
         isChallenge: false, area: 'Tehran', rank: 'gold', hourlyEarnings: 120000));
     final service = MemoryService(trips: trips, checkIns: checkIns, summaries: summaries);
     final summary = await service.buildAndSaveTodaySummary(now: now, totalReward: 10000, deductions: 5000);
-    expect(summary.date, '1405-01-01');
+    expect(summary.date, expectedDate);
     expect(summary.totalEarnings, 90000);
     expect(summary.netIncome, 95000);
-    expect(summaries.get('1405-01-01'), isNotNull);
+    expect(summaries.get(expectedDate), isNotNull);
     await Hive.close();
     await directory.delete(recursive: true);
   });
