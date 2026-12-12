@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:hive/hive.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../models/daily_summary.dart';
 import '../models/model_adapters.dart';
+import '../models/trip.dart';
 import '../utils/constants.dart';
 
 class DatabaseService {
@@ -17,7 +19,6 @@ class DatabaseService {
     await openForegroundBoxes();
   }
 
-  /// Opens the complete foreground data set after adapters are registered.
   Future<void> openForegroundBoxes() async {
     if (_initialized) return;
     registerWithMateAdapters();
@@ -63,37 +64,30 @@ class DatabaseService {
   }
 
   Future<String> exportFinancialHistoryJson() async {
-    final trips = Hive.isBoxOpen(HiveBoxes.trips)
-        ? Hive.box<dynamic>(HiveBoxes.trips).values.map(_jsonSafe).toList()
-        : <dynamic>[];
-    final summaries = Hive.isBoxOpen(HiveBoxes.dailySummaries)
-        ? Hive.box<dynamic>(HiveBoxes.dailySummaries).values.map(_jsonSafe).toList()
-        : <dynamic>[];
+    final tripsBox = Hive.isBoxOpen(HiveBoxes.trips)
+        ? Hive.box<dynamic>(HiveBoxes.trips) : null;
+    final summariesBox = Hive.isBoxOpen(HiveBoxes.dailySummaries)
+        ? Hive.box<dynamic>(HiveBoxes.dailySummaries) : null;
+    final trips = tripsBox?.values.whereType<Trip>().map(_tripToJson).toList() ?? [];
+    final summaries = summariesBox?.values.whereType<DailySummary>()
+        .map(_summaryToJson).toList() ?? [];
     return jsonEncode({'trips': trips, 'dailySummaries': summaries});
   }
 
-  dynamic _jsonSafe(dynamic value) {
-    if (value is DateTime) return value.toIso8601String();
-    if (value is Map) return value.map((k, v) => MapEntry(k.toString(), _jsonSafe(v)));
-    if (value is Iterable) return value.map(_jsonSafe).toList();
-    if (value == null || value is num || value is String || value is bool) return value;
-    // Hive model objects are exported by their public fields, not toString().
-    if (value is Object) {
-      try {
-        return {
-          'id': value.id,
-          'fare': value.fare,
-          'timestamp': value.timestamp?.toIso8601String(),
-          'rank': value.rank,
-          'area': value.area,
-          'hourlyEarnings': value.hourlyEarnings,
-          'totalTimeMinutes': value.totalTimeMinutes,
-          'totalDistanceKm': value.totalDistanceKm,
-        }..removeWhere((key, field) => field == null);
-      } catch (_) {
-        return value.toString();
-      }
-    }
-    return value.toString();
-  }
+  Map<String, dynamic> _tripToJson(Trip trip) => {
+    'id': trip.id, 'fare': trip.fare,
+    'timestamp': trip.timestamp.toIso8601String(),
+    'isChallenge': trip.isChallenge, 'area': trip.area, 'rank': trip.rank,
+    'hourlyEarnings': trip.hourlyEarnings,
+    'totalTimeMinutes': trip.totalTimeMinutes,
+    'totalDistanceKm': trip.totalDistanceKm,
+  };
+
+  Map<String, dynamic> _summaryToJson(DailySummary summary) => {
+    'date': summary.date, 'totalTrips': summary.totalTrips,
+    'totalEarnings': summary.totalEarnings, 'totalReward': summary.totalReward,
+    'deductions': summary.deductions, 'netIncome': summary.netIncome,
+    'bestHour': summary.bestHour, 'worstHour': summary.worstHour,
+    'averageFare': summary.averageFare, 'hourlyRanksJson': summary.hourlyRanksJson,
+  };
 }
