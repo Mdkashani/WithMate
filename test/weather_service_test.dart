@@ -41,6 +41,7 @@ void main() {
       return http.Response(jsonEncode({'hourly': {
         'time': times, 'pm10': [10,11,12,13,14,15,16],
         'pm2_5': [2,3,4,5,6,7,8], 'dust': [0,0,0,1,1,0,0],
+        'us_aqi_pm10': [50,70,80,101,110,60,30],
       }}), 200);
     });
     final service = WeatherService(cache: cache, client: client);
@@ -50,6 +51,7 @@ void main() {
     expect(forecast.hours, hasLength(7));
     expect(forecast.hours.first.temperatureC, 10);
     expect(forecast.hours[3].pm10, 13);
+    expect(forecast.hours[3].pm10Aqi, 101);
     expect(forecast.isCached, isFalse);
     final cached = await service.fetchSixHourForecast(
       latitude: 35.7, longitude: 51.4, now: now.add(const Duration(minutes: 5)),
