@@ -121,8 +121,7 @@ class AiInsightsAdapter extends TypeAdapter<AiInsights> {
 
   @override
   void write(BinaryWriter writer, AiInsights obj) {
-    writer
-      ..writeByte(33);
+    writer.writeByte(33);
     writer.write(obj.bestHour);
     writer.write(obj.bestArea);
     writer.write(obj.bestWeekday);
