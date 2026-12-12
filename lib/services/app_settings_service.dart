@@ -1,7 +1,5 @@
 import 'package:hive/hive.dart';
 
-import '../utils/constants.dart';
-
 class AppSettingsService {
   AppSettingsService(this._box);
   final Box<dynamic> _box;
