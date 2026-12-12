@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:hive/hive.dart';
 
 import '../models/ai_insights.dart';
@@ -160,9 +158,11 @@ class AiService {
         keywordCounts.update(word, (v) => v + 1, ifAbsent: () => 1);
       }
     }
-    final keywords = notes.length < minQualitativeNotesForKeywords ? <String>[] :
-        keywordCounts.entries.where((e) => e.value > 1).toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
+    final List<MapEntry<String, int>> keywords =
+        notes.length < minQualitativeNotesForKeywords
+            ? <MapEntry<String, int>>[]
+            : (keywordCounts.entries.where((e) => e.value > 1).toList()
+              ..sort((a, b) => b.value.compareTo(a.value)));
 
     final result = AiInsights(
       bestHour: bestHour,
