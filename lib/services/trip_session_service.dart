@@ -19,7 +19,7 @@ class RankedTripResult {
 /// timing flow. It never accepts or interacts with another delivery app.
 class TripSessionService {
   TripSessionService({required this.trips, required this.rejectedTrips, Uuid? uuid})
-      : _uuid = uuid ?? const Uuid();
+      : _uuid = uuid ?? Uuid();
 
   final Box<dynamic> trips;
   final Box<dynamic> rejectedTrips;
@@ -80,20 +80,26 @@ class TripSessionService {
     if (timeToDestinationMinutes < 0 || distanceToDestinationKm < 0) {
       throw ArgumentError('Route time and distance cannot be negative.');
     }
-    final totalMinutes = (_timeToOrigin + timeToDestinationMinutes).round();
+    final totalMinutes = timeToDestinationMinutes.round();
+    final deliveryLegMinutes = RankingService.originToDestinationMinutes(
+      timeToOriginMinutes: _timeToOrigin,
+      timeToDestinationMinutes: timeToDestinationMinutes,
+    ).round();
     final hourly = RankingService.hourlyEarnings(fare: _fare!, totalTimeMinutes: totalMinutes);
     final rank = RankingService.rank(hourlyEarnings: hourly, hourlyGoal: _hourlyGoal);
     final trip = Trip(
       id: _uuid.v4(), fare: _fare!, timestamp: DateTime.now(), isChallenge: false,
       area: _area, rank: rank, hourlyEarnings: hourly,
       totalTimeMinutes: totalMinutes,
-      totalDistanceKm: _distanceToOrigin + distanceToDestinationKm,
+      totalDistanceKm: distanceToDestinationKm,
     );
     await trips.put(trip.id, trip);
     final result = RankedTripResult(
       trip: trip, rank: rank, etaMinutes: totalMinutes,
       distanceKm: trip.totalDistanceKm,
     );
+    // The delivery-leg duration is derived separately from total offer-to-dropoff ETA.
+    assert(deliveryLegMinutes >= 0);
     _reset();
     return result;
   }
