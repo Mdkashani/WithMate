@@ -14,6 +14,7 @@ class WeatherHour {
     this.pm10,
     this.pm25,
     this.dust,
+    this.pm10Aqi,
   });
 
   final DateTime time;
@@ -25,6 +26,7 @@ class WeatherHour {
   final double? pm10;
   final double? pm25;
   final double? dust;
+  final int? pm10Aqi;
 
   Map<String, dynamic> toJson() => {
     'time': time.toIso8601String(),
@@ -36,6 +38,7 @@ class WeatherHour {
     'pm10': pm10,
     'pm25': pm25,
     'dust': dust,
+    'pm10Aqi': pm10Aqi,
   };
 
   factory WeatherHour.fromJson(Map<dynamic, dynamic> json) => WeatherHour(
@@ -48,6 +51,7 @@ class WeatherHour {
     pm10: (json['pm10'] as num?)?.toDouble(),
     pm25: (json['pm25'] as num?)?.toDouble(),
     dust: (json['dust'] as num?)?.toDouble(),
+    pm10Aqi: (json['pm10Aqi'] as num?)?.toInt(),
   );
 }
 
@@ -135,7 +139,7 @@ class WeatherService {
       final airUri = Uri.https('air-quality-api.open-meteo.com', '/v1/air-quality', {
         'latitude': latitude.toString(),
         'longitude': longitude.toString(),
-        'hourly': 'pm10,pm2_5,dust',
+        'hourly': 'pm10,pm2_5,dust,us_aqi_pm10',
         'forecast_days': '2',
         'timezone': 'auto',
       });
@@ -180,6 +184,7 @@ class WeatherService {
           windSpeedKmh: value('wind_speed_10m')?.toDouble(),
           windGustKmh: value('wind_gusts_10m')?.toDouble(),
           pm10: airValue('pm10'), pm25: airValue('pm2_5'), dust: airValue('dust'),
+          pm10Aqi: airValue('us_aqi_pm10')?.round(),
         ));
       }
       final forecast = WeatherForecast(
