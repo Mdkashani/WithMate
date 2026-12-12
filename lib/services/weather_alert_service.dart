@@ -7,6 +7,7 @@ class WeatherAlertThresholds {
     this.strongGustKmh = 40,
     this.coldTemperatureC = 2,
     this.hotTemperatureC = 35,
+    this.pm10AqiWarning = 101,
     this.dustUgM3,
   });
 
@@ -15,6 +16,8 @@ class WeatherAlertThresholds {
   final double strongGustKmh;
   final double coldTemperatureC;
   final double hotTemperatureC;
+  /// US AQI PM10 category 101+ is unhealthy for sensitive groups.
+  final int pm10AqiWarning;
   /// Must be set only after selecting and validating the relevant provider
   /// metric/unit for the deployment. Null disables dust threshold alerts.
   final double? dustUgM3;
@@ -48,8 +51,9 @@ class WeatherAlertService {
       if (hour.temperatureC != null && hour.temperatureC! >= thresholds.hotTemperatureC) {
         warnings.add(WeatherWarning(code: 'heat', hour: hour.time, messageKey: 'weatherHeatWarning'));
       }
-      if (thresholds.dustUgM3 != null && hour.dust != null &&
-          hour.dust! >= thresholds.dustUgM3!) {
+      if ((hour.pm10Aqi ?? 0) >= thresholds.pm10AqiWarning ||
+          (thresholds.dustUgM3 != null && hour.dust != null &&
+          hour.dust! >= thresholds.dustUgM3!)) {
         warnings.add(WeatherWarning(code: 'dust', hour: hour.time, messageKey: 'weatherDustWarning'));
       }
     }
