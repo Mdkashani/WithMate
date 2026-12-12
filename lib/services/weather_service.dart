@@ -137,17 +137,24 @@ class WeatherService {
         'forecast_days': '2',
         'timezone': 'auto',
       });
-      final responses = await Future.wait([
-        _client.get(weatherUri).timeout(const Duration(seconds: 15)),
-        _client.get(airUri).timeout(const Duration(seconds: 15)),
-      ]);
-      if (responses.any((response) => response.statusCode != 200)) {
+      final weatherResponse = await _client.get(weatherUri)
+          .timeout(const Duration(seconds: 15));
+      if (weatherResponse.statusCode != 200) {
         throw StateError('Weather provider returned a non-success status.');
       }
-      final weather = jsonDecode(responses[0].body) as Map<String, dynamic>;
-      final air = jsonDecode(responses[1].body) as Map<String, dynamic>;
+      final weather = jsonDecode(weatherResponse.body) as Map<String, dynamic>;
+      Map<String, dynamic> airHourly = {};
+      try {
+        final airResponse = await _client.get(airUri)
+            .timeout(const Duration(seconds: 15));
+        if (airResponse.statusCode == 200) {
+          final air = jsonDecode(airResponse.body) as Map<String, dynamic>;
+          airHourly = air['hourly'] as Map<String, dynamic>? ?? {};
+        }
+      } catch (_) {
+        // Temperature, rain and wind remain useful if the air-quality endpoint fails.
+      }
       final weatherHourly = weather['hourly'] as Map<String, dynamic>;
-      final airHourly = air['hourly'] as Map<String, dynamic>? ?? {};
       final airIndex = <String, int>{};
       final airTimes = (airHourly['time'] as List? ?? const []).cast<String>();
       for (var i = 0; i < airTimes.length; i++) { airIndex[airTimes[i]] = i; }
