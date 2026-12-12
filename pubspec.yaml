@@ -19,7 +19,7 @@ dependencies:
   neshan_maps_flutter: ^1.0.0
   latlong2: ^0.9.1
   http: ^1.2.1
-  flutter_overlay_window: ^0.4.6
+  flutter_overlay_window: ^0.5.0
   flutter_tts: ^4.1.0
   audioplayers: ^6.1.0
   lottie: ^3.1.2
