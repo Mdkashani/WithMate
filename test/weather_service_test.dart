@@ -65,7 +65,7 @@ void main() {
     final now = DateTime(2026, 3, 21, 8);
     final times = List.generate(7, (i) => DateTime(2026, 3, 21, 8 + i).toIso8601String());
     final client = MockClient((request) async {
-      if (request.host == 'air-quality-api.open-meteo.com') {
+      if (request.url.host == 'air-quality-api.open-meteo.com') {
         return http.Response('unavailable', 503);
       }
       return http.Response(jsonEncode({'hourly': {
