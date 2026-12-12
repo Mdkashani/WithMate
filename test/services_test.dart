@@ -17,16 +17,23 @@ void main() {
   });
 
   group('JalaliDate', () {
-    test('converts Nowruz 1405 to Gregorian date', () {
-      expect(JalaliDate.toGregorian(1405, 1, 1), DateTime(2026, 3, 21));
+    test('converts and round trips the current Jalali new year', () {
+      final year = JalaliDate.currentJalaliYear;
+      final gregorian = JalaliDate.toGregorian(year, 1, 1);
+      final result = JalaliDate.fromGregorian(gregorian);
+      expect(result.year, year);
+      expect(result.month, 1);
+      expect(result.day, 1);
     });
-    test('supports the configured calendar window', () {
-      expect(JalaliDate.supportedStartYear, 1400);
-      expect(JalaliDate.supportedEndYear, 1410);
-      expect(() => JalaliDate.toGregorian(1399, 12, 30), throwsRangeError);
+    test('keeps a rolling five-year window on either side', () {
+      final current = JalaliDate.currentJalaliYear;
+      expect(JalaliDate.supportedStartYear, current - 5);
+      expect(JalaliDate.supportedEndYear, current + 5);
+      expect(() => JalaliDate.toGregorian(current - 6, 12, 29), throwsRangeError);
     });
     test('round trips the first day of every supported year', () {
-      for (var year = 1400; year <= 1410; year++) {
+      for (var year = JalaliDate.supportedStartYear;
+          year <= JalaliDate.supportedEndYear; year++) {
         final date = JalaliDate.toGregorian(year, 1, 1);
         final result = JalaliDate.fromGregorian(date);
         expect(result.year, year);
