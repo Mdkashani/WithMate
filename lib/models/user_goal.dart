@@ -49,8 +49,7 @@ class UserGoalAdapter extends TypeAdapter<UserGoal> {
 
   @override
   void write(BinaryWriter writer, UserGoal obj) {
-    writer
-      ..writeByte(5);
+    writer.writeByte(5);
     writer.write(obj.id);
     writer.write(obj.title);
     writer.write(obj.targetAmount);
