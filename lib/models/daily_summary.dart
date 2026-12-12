@@ -19,12 +19,11 @@ class DailySummary extends HiveObject {
     required this.totalReward,
     required this.deductions,
     required this.netIncome,
-    required this.bestHour,
-    required this.worstHour,
+    this.bestHour,
+    this.worstHour,
     required this.averageFare,
     required this.hourlyRanksJson,
   });
-
 }
 
 class DailySummaryAdapter extends TypeAdapter<DailySummary> {
@@ -37,11 +36,6 @@ class DailySummaryAdapter extends TypeAdapter<DailySummary> {
     final values = <dynamic>[
       for (var i = 0; i < fieldCount; i++) reader.read(),
     ];
-    if (values.length < 10) {
-      throw HiveError(
-        'DailySummary record is incomplete: expected 10 fields, got ${values.length}.',
-      );
-    }
     return DailySummary(
       date: values[0] as String,
       totalTrips: values[1] as int,
