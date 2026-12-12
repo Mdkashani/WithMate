@@ -29,7 +29,7 @@ class CalendarClosureService {
 
   Future<void> save(CalendarEvent event) async {
     if (event.status == ClosureStatus.confirmedOfficial &&
-        (event.source.trim().isEmpty || event.verifiedAt == null)) {
+        (event.sourceType != 'official' || event.source.trim().isEmpty || event.verifiedAt == null)) {
       throw ArgumentError('A confirmed closure requires a source and verification timestamp.');
     }
     await _box.put(_keyFor(event), event);
@@ -37,6 +37,7 @@ class CalendarClosureService {
 
   Future<void> saveNewsLead(CalendarEvent event) async {
     event.status = ClosureStatus.reportedUnverified;
+    event.sourceType = 'news';
     await _box.put(_keyFor(event), event);
   }
 
@@ -51,7 +52,7 @@ class CalendarClosureService {
     };
     if (!allowed.contains(status)) throw ArgumentError.value(status, 'status');
     if (status == ClosureStatus.confirmedOfficial &&
-        (event.source.trim().isEmpty || verifiedAt == null)) {
+        (event.sourceType != 'official' || event.source.trim().isEmpty || verifiedAt == null)) {
       throw ArgumentError('Official confirmation requires source and verification time.');
     }
     event.status = status;
