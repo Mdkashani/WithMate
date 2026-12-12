@@ -49,8 +49,7 @@ class TripAdapter extends TypeAdapter<Trip> {
 
   @override
   void write(BinaryWriter writer, Trip obj) {
-    writer
-      ..writeByte(9);
+    writer.writeByte(9);
     writer.write(obj.id);
     writer.write(obj.fare);
     writer.write(obj.timestamp);
