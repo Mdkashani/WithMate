@@ -40,8 +40,7 @@ class ChallengeAdapter extends TypeAdapter<Challenge> {
 
   @override
   void write(BinaryWriter writer, Challenge obj) {
-    writer
-      ..writeByte(6);
+    writer.writeByte(6);
     writer.write(obj.id);
     writer.write(obj.requiredTrips);
     writer.write(obj.reward);
