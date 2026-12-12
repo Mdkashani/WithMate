@@ -40,8 +40,7 @@ class CheckInAdapter extends TypeAdapter<CheckIn> {
 
   @override
   void write(BinaryWriter writer, CheckIn obj) {
-    writer
-      ..writeByte(4);
+    writer.writeByte(4);
     writer.write(obj.timestamp);
     writer.write(obj.trips);
     writer.write(obj.earnings);
