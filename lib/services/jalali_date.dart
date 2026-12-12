@@ -16,8 +16,15 @@ class JalaliDateParts {
 class JalaliDate {
   JalaliDate._();
 
-  static const int supportedStartYear = 1400;
-  static const int supportedEndYear = 1410;
+  static int get currentJalaliYear {
+    final now = DateTime.now();
+    var year = now.year - 621;
+    final today = DateTime(now.year, now.month, now.day);
+    if (today.isBefore(_newYear(year))) year--;
+    return year;
+  }
+  static int get supportedStartYear => currentJalaliYear - 5;
+  static int get supportedEndYear => currentJalaliYear + 5;
   static const List<int> _breaks = [
     -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181,
     1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394,
