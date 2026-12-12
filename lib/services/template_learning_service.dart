@@ -52,14 +52,17 @@ class TemplateLearningService {
         template.originXRatio = xRatio;
         template.originYRatio = yRatio;
         template.originConfirmedCount++;
+        break;
       case TripFieldType.destination:
         template.destinationXRatio = xRatio;
         template.destinationYRatio = yRatio;
         template.destinationConfirmedCount++;
+        break;
       case TripFieldType.fare:
         template.fareXRatio = xRatio;
         template.fareYRatio = yRatio;
         template.fareConfirmedCount++;
+        break;
     }
     template.confirmedCount++;
     await _box.put(appPackage, template);
