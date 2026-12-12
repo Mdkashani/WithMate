@@ -25,9 +25,8 @@ class ScreenTextBlock {
 }
 
 class TemplateLearningService {
-  TemplateLearningService(this._box, {this.confirmationsNeeded = 3, this.maxDistanceRatio = 0.15});
+  TemplateLearningService(this._box, {this.maxDistanceRatio = 0.15});
   final Box<dynamic> _box;
-  final int confirmationsNeeded;
   final double maxDistanceRatio;
 
   Future<TripFieldTemplate> confirm({
