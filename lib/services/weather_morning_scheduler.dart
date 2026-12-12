@@ -62,7 +62,7 @@ Future<void> withMateWeatherMorningCallback() async {
         await settings.put('weatherLastForecastAt', forecast.fetchedAt.toIso8601String());
         final isFreshEnough = DateTime.now().difference(forecast.fetchedAt) <= const Duration(hours: 6);
         if (isFreshEnough) {
-          final warnings = WeatherAlertService().evaluate(forecast);
+          final warnings = const WeatherAlertService().evaluate(forecast);
           await _notifyOncePerDay(settings, warnings);
         }
       } finally {
