@@ -22,13 +22,20 @@ class WeatherMorningScheduler {
     final current = now ?? DateTime.now();
     var next = DateTime(current.year, current.month, current.day, 8);
     if (!next.isAfter(current)) next = next.add(const Duration(days: 1));
+    try {
+      final exactScheduled = await AndroidAlarmManager.oneShotAt(
+        next, alarmId, withMateWeatherMorningCallback,
+        exact: true, allowWhileIdle: true, wakeup: true,
+        rescheduleOnReboot: true,
+      );
+      if (exactScheduled) return true;
+    } catch (_) {
+      // Android 14+ may deny exact alarms until the user grants special access.
+    }
+    // Graceful fallback: keep the daily check, accepting OS timing flexibility.
     return AndroidAlarmManager.oneShotAt(
-      next,
-      alarmId,
-      withMateWeatherMorningCallback,
-      exact: true,
-      allowWhileIdle: true,
-      wakeup: true,
+      next, alarmId, withMateWeatherMorningCallback,
+      exact: false, allowWhileIdle: true, wakeup: true,
       rescheduleOnReboot: true,
     );
   }
