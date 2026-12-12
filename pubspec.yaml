@@ -1,0 +1,44 @@
+name: withmate
+description: Offline-first Android companion for delivery riders.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  uuid: ^4.3.3
+  geolocator: ^13.0.7
+  geocoding: ^3.0.0
+  flutter_local_notifications: ^17.2.1
+  timezone: ^0.9.4
+  neshan_maps_flutter: ^1.0.0
+  latlong2: ^0.9.1
+  http: ^1.2.1
+  flutter_overlay_window: ^0.4.6
+  flutter_tts: ^4.1.0
+  audioplayers: ^6.1.0
+  lottie: ^3.1.2
+  speech_to_text: ^7.5.0
+  permission_handler: ^13.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/medals/
+    - assets/buttons/
+    - assets/sounds/
+    - assets/calendar/
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
