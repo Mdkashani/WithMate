@@ -69,11 +69,11 @@ class CalendarClosureService {
     return _box.values.whereType<CalendarEvent>().where((event) {
       if (event.status != ClosureStatus.confirmedOfficial) return false;
       final eventDay = DateTime(event.date.year, event.date.month, event.date.day);
-      if (day.isBefore(eventDay)) return false;
+      if (day.isBefore(eventDay)) { return false; }
       if (event.effectiveUntil != null && day.isAfter(DateTime(
           event.effectiveUntil!.year, event.effectiveUntil!.month,
           event.effectiveUntil!.day))) return false;
-      if (event.effectiveUntil == null && eventDay != day) return false;
+      if (event.effectiveUntil == null && eventDay != day) { return false; }
       switch (event.scope) {
         case ClosureScope.nationwide:
           return true;
