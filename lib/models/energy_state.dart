@@ -34,8 +34,7 @@ class EnergyStateAdapter extends TypeAdapter<EnergyState> {
 
   @override
   void write(BinaryWriter writer, EnergyState obj) {
-    writer
-      ..writeByte(2);
+    writer.writeByte(2);
     writer.write(obj.level);
     writer.write(obj.lastUpdated);
   }
