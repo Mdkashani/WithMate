@@ -17,7 +17,7 @@ class UserGoal extends HiveObject {
 
   double get progressRatio => targetAmount <= 0
       ? 0
-      : (currentAmount / targetAmount).clamp(0.0, 1.0);
+      : (currentAmount / targetAmount).clamp(0.0, 1.0).toDouble();
 
   bool get isComplete => currentAmount >= targetAmount;
 
