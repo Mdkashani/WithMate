@@ -118,6 +118,9 @@ void main() {
       verifiedAt: now,
       region: 'Tehran',
       sourceType: 'official',
+      changeHistory: [
+        {'previousStatus': 'reported-unverified', 'newStatus': 'confirmed-official', 'changedAt': now},
+      ],
     );
     final insights = AiInsights(
       lastQualitativeNotes: const ['busy roads'],
@@ -185,6 +188,7 @@ void main() {
     expect(savedCalendarEvent.type, 'city_closure');
     expect(savedCalendarEvent.region, 'Tehran');
     expect(savedCalendarEvent.status, 'confirmed-official');
+    expect(savedCalendarEvent.changeHistory, hasLength(1));
     expect((box.get('insights') as AiInsights).hasEnoughTrips, isTrue);
     expect((box.get('rejectedTrip') as RejectedTrip).reason, 'lowFare');
     expect(
