@@ -29,7 +29,7 @@ void main() {
   test('unverified news lead never appears as confirmed closure', () async {
     final event = CalendarEvent(
       date: DateTime(2026, 12, 20), type: 'emergency_closure',
-      impact: 'closure', source: 'News report', scope: ClosureScope.city, region: 'Tehran',
+      impact: 'closure', source: 'News report', scope: ClosureScope.city, region: 'Tehran', sourceType: 'official',
     );
     await closures.saveNewsLead(event);
     expect(closures.closuresOn(DateTime(2026, 12, 20), city: 'Tehran'), isEmpty);
