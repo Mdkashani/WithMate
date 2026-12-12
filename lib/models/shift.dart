@@ -40,8 +40,7 @@ class ShiftAdapter extends TypeAdapter<Shift> {
 
   @override
   void write(BinaryWriter writer, Shift obj) {
-    writer
-      ..writeByte(4);
+    writer.writeByte(4);
     writer.write(obj.id);
     writer.write(obj.date);
     writer.write(obj.currentIncome);
