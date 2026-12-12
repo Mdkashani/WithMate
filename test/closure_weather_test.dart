@@ -41,7 +41,7 @@ void main() {
       source: 'Governor office', scope: ClosureScope.city,
       status: ClosureStatus.confirmedOfficial,
     );
-    expect(() => closures.save(event), throwsArgumentError);
+    await expectLater(closures.save(event), throwsArgumentError);
     event.verifiedAt = DateTime(2026, 12, 19, 18);
     await closures.save(event);
     expect(closures.closuresOn(DateTime(2026, 12, 20), city: 'Tehran'), hasLength(1));
