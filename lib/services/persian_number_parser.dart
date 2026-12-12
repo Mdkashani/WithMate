@@ -44,14 +44,16 @@ class PersianNumberParser {
 
   static double sum(String input) {
     final normalized = normalizeDigits(input).replaceAll('،', ' ');
-    final numericMatches = RegExp(r'\d+(?:[.,]\d+)?').allMatches(normalized);
-    if (numericMatches.isNotEmpty) {
-      return numericMatches.fold<double>(0, (total, match) =>
-          total + (double.tryParse(match.group(0)!.replaceAll(',', '.')) ?? 0));
+    final numericPattern = RegExp(r'(\d+(?:[.,]\d+)?)\s*(هزار)?');
+    final matches = numericPattern.allMatches(normalized).where((m) => m.group(1) != null).toList();
+    if (matches.isNotEmpty) {
+      return matches.fold<double>(0, (total, match) {
+        final value = double.tryParse(match.group(1)!.replaceAll(',', '.')) ?? 0;
+        return total + value * (match.group(2) == 'هزار' ? 1000 : 1);
+      });
     }
     final tokens = _wordTokens(normalized);
-    if (tokens.isEmpty) return 0;
-    return _parseWordGroup(tokens).toDouble();
+    return tokens.isEmpty ? 0 : _parseWordGroup(tokens).toDouble();
   }
 
   static List<String> _wordTokens(String input) => input
