@@ -26,8 +26,8 @@ class AiInsights extends HiveObject {
   int shortTripCount;
   int longTripCount;
   double? averageEnergyLevel;
-  double? bestHourAverageEarnings;
-  double? bestAreaAverageFare;
+  bool hasEnoughRejections;
+  bool hasEnoughQualitativeNotes;
   int totalTrackedDays;
   int totalTrackedTrips;
   int totalRejections;
@@ -61,8 +61,8 @@ class AiInsights extends HiveObject {
     required this.shortTripCount,
     required this.longTripCount,
     this.averageEnergyLevel,
-    this.bestHourAverageEarnings,
-    this.bestAreaAverageFare,
+    required this.hasEnoughRejections,
+    required this.hasEnoughQualitativeNotes,
     required this.totalTrackedDays,
     required this.totalTrackedTrips,
     required this.totalRejections,
@@ -108,8 +108,8 @@ class AiInsightsAdapter extends TypeAdapter<AiInsights> {
       shortTripCount: values[22] as int,
       longTripCount: values[23] as int,
       averageEnergyLevel: (values[24] as num?)?.toDouble(),
-      bestHourAverageEarnings: (values[25] as num?)?.toDouble(),
-      bestAreaAverageFare: (values[26] as num?)?.toDouble(),
+      hasEnoughRejections: values[25] as bool,
+      hasEnoughQualitativeNotes: values[26] as bool,
       totalTrackedDays: values[27] as int,
       totalTrackedTrips: values[28] as int,
       totalRejections: values[29] as int,
@@ -148,8 +148,8 @@ class AiInsightsAdapter extends TypeAdapter<AiInsights> {
     writer.write(obj.shortTripCount);
     writer.write(obj.longTripCount);
     writer.write(obj.averageEnergyLevel);
-    writer.write(obj.bestHourAverageEarnings);
-    writer.write(obj.bestAreaAverageFare);
+    writer.write(obj.hasEnoughRejections);
+    writer.write(obj.hasEnoughQualitativeNotes);
     writer.write(obj.totalTrackedDays);
     writer.write(obj.totalTrackedTrips);
     writer.write(obj.totalRejections);
