@@ -74,7 +74,9 @@ class CalendarClosureService {
       if (day.isBefore(eventDay)) { return false; }
       if (event.effectiveUntil != null && day.isAfter(DateTime(
           event.effectiveUntil!.year, event.effectiveUntil!.month,
-          event.effectiveUntil!.day))) return false;
+          event.effectiveUntil!.day))) {
+        return false;
+      }
       if (event.effectiveUntil == null && eventDay != day) { return false; }
       switch (event.scope) {
         case ClosureScope.nationwide:
