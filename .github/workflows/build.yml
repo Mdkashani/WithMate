@@ -12,7 +12,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -327,6 +327,24 @@ jobs:
           echo "---- Android accessibility service references ----"
           find android/app/src/main/kotlin -type f -name '*Accessibility*' -print -exec sed -n '1,240p' {} \; || true
 
+      - name: Inspect Android startup configuration
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          echo "---- pubspec.yaml ----"
+          sed -n '1,240p' pubspec.yaml
+          echo "---- lib/main.dart (first 320 lines) ----"
+          nl -ba lib/main.dart | sed -n '1,320p'
+          echo "---- app startup and background entrypoint references ----"
+          grep -R -n -E "WidgetsFlutterBinding|runApp\(|Future<void> main|void main|backgroundServiceMain|MethodChannel|SystemChrome|initialize\(" lib/main.dart lib/services lib 2>/dev/null | head -240 || true
+          echo "---- Android manifest ----"
+          cat android/app/src/main/AndroidManifest.xml
+          echo "---- Kotlin launch files ----"
+          find android/app/src/main/kotlin -type f -maxdepth 12 -print -exec sed -n '1,220p' {} \;
+          echo "---- Gradle versions ----"
+          sed -n '1,180p' android/settings.gradle* 2>/dev/null || true
+          sed -n '1,180p' android/build.gradle* 2>/dev/null || true
+          sed -n '1,80p' android/gradle/wrapper/gradle-wrapper.properties
+
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
@@ -340,6 +358,38 @@ jobs:
           name: WithMate-apk
           path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+      - name: Android emulator launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install -r "${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk"
+            adb logcat -c
+            adb shell am force-stop com.withmate.app
+            adb shell monkey -p com.withmate.app 1
+            sleep 25
+            adb logcat -d -v threadtime > /tmp/withmate-logcat.txt
+            echo "---- WithMate process ----"
+            adb shell pidof com.withmate.app || true
+            echo "---- Resumed activity ----"
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep "com.withmate.app" || true
+            echo "---- Crash evidence ----"
+            if grep -E -A 35 -B 8 "FATAL EXCEPTION|Process: com.withmate.app|Fatal signal" /tmp/withmate-logcat.txt; then
+              echo "::error::WithMate crashed during emulator launch"
+              exit 1
+            fi
+            if ! adb shell pidof com.withmate.app >/dev/null; then
+              echo "::error::WithMate process is not alive after launch"
+              grep -iE -A 8 -B 4 "withmate|flutter|exception|error" /tmp/withmate-logcat.txt | tail -250 || true
+              exit 1
+            fi
+            echo "WithMate process remained alive after 25 seconds."
 
       - name: Upload analyze log
         if: always()
