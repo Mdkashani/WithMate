@@ -13,6 +13,19 @@ void main() {
       expect(source, contains('org.jetbrains.kotlin.android'));
     });
 
+    test('Android toolchain meets Flutter 3.50 minimum versions', () {
+      final wrapper = File('android/gradle/wrapper/gradle-wrapper.properties');
+      final settings = File('android/settings.gradle');
+      final properties = File('android/gradle.properties');
+      expect(wrapper.readAsStringSync(), contains('gradle-9.3.1-all.zip'));
+      final settingsSource = settings.readAsStringSync();
+      expect(settingsSource, contains('version "9.1.1"'));
+      expect(settingsSource, contains('version "2.4.10"'));
+      final propertiesSource = properties.readAsStringSync();
+      expect(propertiesSource, contains('android.builtInKotlin=false'));
+      expect(propertiesSource, contains('android.newDsl=false'));
+    });
+
     test('application module declares the stable WithMate application ID', () {
       final file = File('android/app/build.gradle');
       expect(file.existsSync(), isTrue);
