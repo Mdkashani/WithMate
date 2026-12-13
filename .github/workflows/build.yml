@@ -16,6 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Read-only source snapshot for the controlled audit; does not modify app files.
+      - name: Upload source archive for audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: withmate-source-archive
+          path: WithMate-project (1).zip
+          if-no-files-found: error
+
       - name: Locate project (unzip if needed)
         run: |
           if [ ! -f pubspec.yaml ] && [ ! -f WithMate/pubspec.yaml ]; then
