@@ -282,6 +282,27 @@ jobs:
                 repeatInterval: RepeatInterval.hourly,
                 notificationDetails: NotificationDetails(''')
               wr(p, s); print('notification_service: named parameters applied')
+              
+          # 5) Fix missing Flutter localization dependency and import
+          p = 'pubspec.yaml'
+          s = rd(p)
+          if 'flutter_localizations:' not in s:
+              s = re.sub(
+                  r'(?m)^dependencies:\s*$',
+                  'dependencies:\n  flutter_localizations:\n    sdk: flutter',
+                  s,
+                  count=1
+              )
+              wr(p, s)
+              print('pubspec.yaml: added flutter_localizations')
+
+          p = 'lib/overlay/profitability_overlay.dart'
+          s = rd(p)
+          imp = "import 'package:flutter_localizations/flutter_localizations.dart';"
+          if imp not in s:
+              s = imp + '\n' + s
+              wr(p, s)
+              print('profitability_overlay.dart: added localization import')
           PY
           echo "---- plugin versions ----"
           grep -A6 -E "^  (flutter_local_notifications|neshan_maps_flutter|flutter_overlay_window|speech_to_text|permission_handler):" pubspec.lock | grep -E "^  [a-z_]+:|version:" || true
@@ -290,8 +311,11 @@ jobs:
 
       - name: flutter analyze (does not fail the build; read the log)
         working-directory: ${{ env.PROJECT_DIR }}
-        continue-on-error: true
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
+        
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
+
 
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
