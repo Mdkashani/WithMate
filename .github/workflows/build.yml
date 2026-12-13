@@ -368,6 +368,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -no-audio -no-boot-anim -camera-back none
           disable-animations: true
+          disable-linux-hw-accel: false
           script: |
             adb install -r "${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk"
             adb logcat -c
