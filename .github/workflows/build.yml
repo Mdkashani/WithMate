@@ -317,6 +317,13 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
 
 
+      - name: Inspect WithMateApplication source
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          FILE="android/app/src/main/kotlin/com/withmate/app/WithMateApplication.kt"
+          echo "---- WithMateApplication.kt ----"
+          nl -ba "$FILE" | sed -n '1,100p'
+
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
