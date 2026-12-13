@@ -317,12 +317,15 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
 
 
-      - name: Inspect WithMateApplication source
+      - name: Inspect background entrypoint wiring
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          FILE="android/app/src/main/kotlin/com/withmate/app/WithMateApplication.kt"
           echo "---- WithMateApplication.kt ----"
-          nl -ba "$FILE" | sed -n '1,100p'
+          nl -ba android/app/src/main/kotlin/com/withmate/app/WithMateApplication.kt | sed -n '1,100p'
+          echo "---- Dart background callback references ----"
+          grep -R -n -C 8 -E "backgroundServiceMain|getCallbackHandle|FlutterCallbackInformation|callbackHandle" lib || true
+          echo "---- Android accessibility service references ----"
+          find android/app/src/main/kotlin -type f -name '*Accessibility*' -print -exec sed -n '1,240p' {} \; || true
 
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
