@@ -1,0 +1,248 @@
+# .github/workflows/build.yml
+# Builds the WithMate Android APK in the cloud (no computer needed).
+# Works with EITHER layout in the repo root:
+#   (a) WithMate-project.zip   (the zip I gave you - this workflow unzips it), or
+#   (b) the project files themselves (pubspec.yaml at the root, or inside a WithMate/ folder).
+name: Build WithMate APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate project (unzip if needed)
+        run: |
+          if [ ! -f pubspec.yaml ] && [ ! -f WithMate/pubspec.yaml ]; then
+            ZIP=$(ls *.zip 2>/dev/null | head -1 || true)
+            if [ -n "$ZIP" ]; then echo "Unzipping $ZIP"; unzip -q -o "$ZIP"; fi
+          fi
+          if [ -f pubspec.yaml ]; then PD=.
+          elif [ -f WithMate/pubspec.yaml ]; then PD=WithMate
+          else echo "::error::pubspec.yaml not found. Upload WithMate-project.zip to the repo root."; exit 1; fi
+          echo "PROJECT_DIR=$PD" >> "$GITHUB_ENV"
+          echo "Project dir: $PD"
+          ls "$PD"
+
+      - name: Apply fixes from overrides/ (files here replace the same path in the project)
+        run: |
+          if [ -d overrides ]; then
+            echo "Applying overrides:"; find overrides -type f
+            cp -r overrides/. "$PROJECT_DIR"/
+          else
+            echo "No overrides folder."
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Fix pubspec versions (resolve dependency conflicts)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          # flutter_overlay_window ^0.4.6 does not exist on pub.dev -> stay on the 0.4.x line
+          sed -i -E 's/^(\s*flutter_overlay_window:).*/\1 ">=0.4.0 <0.5.0"/' pubspec.yaml
+          if ! flutter pub get; then
+            echo "::warning::0.4.x not resolvable, trying any version of flutter_overlay_window"
+            sed -i -E 's/^(\s*flutter_overlay_window:).*/\1 any/' pubspec.yaml
+            if ! flutter pub get; then
+              echo "::warning::Falling back to flutter pub upgrade --major-versions"
+              flutter pub upgrade --major-versions
+            fi
+          fi
+          echo "---- resolved dependencies in pubspec.yaml ----"
+          sed -n '/^dependencies:/,/^dev_dependencies:/p' pubspec.yaml
+
+      - name: Generate Android scaffold (keeps our own files)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          flutter create --org com.withmate --project-name withmate --platforms android .
+          # flutter create adds its own MainActivity in another package; ours lives in com.withmate.app
+          rm -rf android/app/src/main/kotlin/com/withmate/withmate
+          rm -rf android/app/src/main/java/com/withmate/withmate || true
+          ls android/app/src/main/kotlin/com/withmate/app/
+
+      - name: Get Vazirmatn font (or drop the font entry if download fails)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          mkdir -p assets/fonts
+          F=assets/fonts/Vazirmatn-Regular.ttf
+          for U in \
+            "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-Regular.ttf" \
+            "https://github.com/rastikerdar/vazirmatn/raw/v33.003/fonts/ttf/Vazirmatn-Regular.ttf"; do
+            if [ ! -s "$F" ] || [ "$(stat -c%s "$F")" -lt 20000 ]; then curl -fsSL "$U" -o "$F" || true; fi
+          done
+          if [ ! -s "$F" ] || [ "$(stat -c%s "$F")" -lt 20000 ]; then
+            echo "::warning::Font download failed - removing the font entry from pubspec so the build can continue"
+            rm -f "$F"
+            python3 - <<'PY'
+          import re
+          s = open('pubspec.yaml', encoding='utf-8').read()
+          s2 = re.sub(r'\n  fonts:\n(?:    .*\n|\n)+?(?=\S|\Z)', '\n', s)
+          open('pubspec.yaml', 'w', encoding='utf-8').write(s2)
+          PY
+          else
+            echo "Font OK: $(stat -c%s "$F") bytes"
+          fi
+
+      - name: Patch Gradle (applicationId, minSdk, desugaring)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          kts = 'android/app/build.gradle.kts'
+          grv = 'android/app/build.gradle'
+          if os.path.exists(kts):
+              p = kts
+              s = open(p, encoding='utf-8').read()
+              s = re.sub(r'namespace\s*=\s*"[^"]*"', 'namespace = "com.withmate.app"', s)
+              s = re.sub(r'applicationId\s*=\s*"[^"]*"', 'applicationId = "com.withmate.app"', s)
+              s = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 24', s)
+              s = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 37', s)
+              if 'isCoreLibraryDesugaringEnabled' not in s:
+                  s = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', s, count=1)
+              if 'desugar_jdk_libs' not in s:
+                  s += '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+          elif os.path.exists(grv):
+              p = grv
+              s = open(p, encoding='utf-8').read()
+              s = re.sub(r'namespace\s*[= ]\s*"[^"]*"', 'namespace "com.withmate.app"', s)
+              s = re.sub(r'applicationId\s*[= ]\s*"[^"]*"', 'applicationId "com.withmate.app"', s)
+              s = re.sub(r'minSdkVersion\s+[^\n]+', 'minSdkVersion 24', s)
+              s = re.sub(r'compileSdk(Version)?\s*[= ]\s*[^\n]+', 'compileSdk 37', s)
+              if 'coreLibraryDesugaringEnabled' not in s:
+                  s = re.sub(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', s, count=1)
+              if 'desugar_jdk_libs' not in s:
+                  s += "\n\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+          else:
+              raise SystemExit('No app build.gradle(.kts) found')
+          open(p, 'w', encoding='utf-8').write(s)
+          print('Patched', p)
+          # keep the Android Gradle Plugin quiet if it has not heard of compileSdk 37 yet
+          with open('android/gradle.properties', 'a', encoding='utf-8') as f:
+              f.write('\nandroid.suppressUnsupportedCompileSdk=37\n')
+          PY
+          grep -nE "namespace|applicationId|minSdk|Desugar|desugar" android/app/build.gradle* || true
+
+      - name: Patch AndroidManifest (permissions, application, services)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+
+          perms = [
+            'INTERNET','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','RECORD_AUDIO',
+            'SYSTEM_ALERT_WINDOW','FOREGROUND_SERVICE','FOREGROUND_SERVICE_SPECIAL_USE',
+            'POST_NOTIFICATIONS','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM',
+            'RECEIVE_BOOT_COMPLETED','VIBRATE','WAKE_LOCK',
+          ]
+          add = ''
+          for n in perms:
+              line = '<uses-permission android:name="android.permission.%s" />' % n
+              if line not in s and ('android.permission.%s"' % n) not in s:
+                  add += '    ' + line + '\n'
+          s = re.sub(r'(<manifest[^>]*>)', lambda m: m.group(1) + '\n' + add, s, count=1)
+
+          # Application class
+          if 'android:name="${applicationName}"' in s:
+              s = s.replace('android:name="${applicationName}"', 'android:name=".WithMateApplication"')
+          elif 'WithMateApplication' not in s:
+              s = s.replace('<application', '<application android:name=".WithMateApplication"', 1)
+
+          # Queries for speech recognition / TTS (Android 11+)
+          q = ('<intent><action android:name="android.speech.RecognitionService" /></intent>\n'
+               '        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>\n')
+          if 'android.speech.RecognitionService' not in s:
+              if '</queries>' in s:
+                  s = s.replace('</queries>', '    ' + q + '    </queries>', 1)
+              else:
+                  s = s.replace('<application', '<queries>\n        ' + q + '    </queries>\n    <application', 1)
+
+          services = '''
+              <service
+                  android:name=".MiyareAccessibilityService"
+                  android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                  android:exported="false">
+                  <intent-filter>
+                      <action android:name="android.accessibilityservice.AccessibilityService" />
+                  </intent-filter>
+                  <meta-data
+                      android:name="android.accessibilityservice"
+                      android:resource="@xml/accessibility_service_config" />
+              </service>
+              <service
+                  android:name="flutter.overlay.window.flutter_overlay_window.OverlayService"
+                  android:exported="false"
+                  android:foregroundServiceType="specialUse">
+                  <property
+                      android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                      android:value="overlay" />
+              </service>
+              <receiver
+                  android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+                  android:exported="false" />
+              <receiver
+                  android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+                  android:exported="false">
+                  <intent-filter>
+                      <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                      <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                      <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                  </intent-filter>
+              </receiver>
+          '''
+          if 'MiyareAccessibilityService' not in s:
+              s = s.replace('</application>', services + '    </application>', 1)
+
+          open(p, 'w', encoding='utf-8').write(s)
+          print('Manifest patched')
+          PY
+          cat android/app/src/main/AndroidManifest.xml
+
+      - name: flutter pub get
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter pub get
+
+      - name: flutter analyze (does not fail the build; read the log)
+        working-directory: ${{ env.PROJECT_DIR }}
+        continue-on-error: true
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
+
+      - name: Build release APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          flutter build apk --release \
+            --dart-define=NESHAN_SERVER_API_KEY="${{ secrets.NESHAN_SERVER_API_KEY }}" \
+            --dart-define=NESHAN_WEB_MAP_KEY="${{ secrets.NESHAN_WEB_MAP_KEY }}"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WithMate-apk
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload analyze log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analyze-log
+          path: ${{ env.PROJECT_DIR }}/analyze.txt
+          if-no-files-found: ignore
