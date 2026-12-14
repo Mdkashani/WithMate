@@ -50,11 +50,11 @@ def find_service() -> Path:
     matches = []
     for root in roots:
         if root.exists():
-            matches.extend(root.glob("flutter_overlay_window-0.4.5/android/src/main/java/**/OverlayService.java"))
+            matches.extend(root.glob("flutter_overlay_window-1.0.2/android/src/main/java/**/OverlayService.java"))
     if len(matches) != 1:
         raise RuntimeError(
-            "Expected exactly one flutter_overlay_window 0.4.5 OverlayService.java; "
-            f"found {len(matches)}. Keep the dependency pinned to 0.4.5."
+            "Expected exactly one flutter_overlay_window 1.0.2 OverlayService.java; "
+            f"found {len(matches)}. Keep the dependency pinned to 1.0.2."
         )
     return matches[0]
 
