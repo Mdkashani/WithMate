@@ -62,6 +62,11 @@ jobs:
       - name: Apply line-by-line financial goal audit fixes
         run: python3 patches/withmate_audit_fixes.py "$PROJECT_DIR"
 
+      - name: Patch and test onboarding completion
+        run: |
+          python3 -m unittest discover -s patches -p 'test_onboarding_completion.py' -v
+          python3 patches/withmate_onboarding_completion.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
