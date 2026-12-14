@@ -387,12 +387,19 @@ new_load = """  Future<void> _load({bool requestGps = true, bool showFeedback = 
     }
   }
 
-  List<NeshanMarker> get _mapMarkers => [
-    if (_origin != null)
-      NeshanMarker(id: 'origin', position: _origin!, title: _originIsLive ? 'موقعیت زنده من' : 'موقعیت ذخیره‌شده', color: AppColors.primaryTeal),
-    if (_destination != null)
-      NeshanMarker(id: 'destination', position: _destination!, title: 'مقصد سفارش', color: AppColors.accentOrange),
-  ];
+  List<NeshanMarker> get _mapMarkers {
+    final markers = <NeshanMarker>[];
+    if (_origin != null) {
+      markers.add(NeshanMarker(id: 'origin', position: _origin!,
+        title: _originIsLive ? 'موقعیت زنده من' : 'موقعیت ذخیره‌شده',
+        color: AppColors.primaryTeal));
+    }
+    if (_destination != null) {
+      markers.add(NeshanMarker(id: 'destination', position: _destination!,
+        title: 'مقصد سفارش', color: AppColors.accentOrange));
+    }
+    return markers;
+  }
 
   Future<void> _refreshLocation() async {
     if (_refreshingLocation) return;
@@ -407,8 +414,8 @@ new_load = """  Future<void> _load({bool requestGps = true, bool showFeedback = 
 if old_load not in map_source: raise SystemExit("Map _load anchor not found")
 map_source = map_source.replace(old_load, new_load, 1)
 map_source = map_source.replace("""markers: [
-              if (_origin != null) NeshanMarker(id: 'origin', latLng: _origin!),
-              if (_destination != null) NeshanMarker(id: 'destination', latLng: _destination!),
+              if (_origin != null) NeshanMarker(id: 'origin', position: _origin!, title: 'موقعیت من', color: AppColors.primaryTeal),
+              if (_destination != null) NeshanMarker(id: 'destination', position: _destination!, title: 'مقصد سفارش', color: AppColors.accentOrange),
             ],""", "markers: _mapMarkers,")
 map_source = map_source.replace("""          if (_loading) const Positioned.fill(child: Center(child: CircularProgressIndicator(color: AppColors.primaryTeal))),
           Positioned(
