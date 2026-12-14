@@ -55,6 +55,9 @@ jobs:
         run: |
           python3 patches/withmate_quality_fixes.py "$PROJECT_DIR"
 
+      - name: Apply line-by-line financial goal audit fixes
+        run: python3 patches/withmate_audit_fixes.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
