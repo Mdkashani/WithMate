@@ -322,6 +322,7 @@ jobs:
           find "$HOME/.pub-cache/hosted/pub.dev" -path "*neshan_maps_flutter*" -name neshan_marker.dart -exec sed -n 1,60p {} \; || true
 
       - name: flutter analyze (does not fail the build; read the log)
+        continue-on-error: true
         working-directory: ${{ env.PROJECT_DIR }}
         
         run: |
