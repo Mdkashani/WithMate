@@ -182,7 +182,7 @@ widget_replace(
     });
   }
 
-  Future<void> _openAnalysis() => _setMode(_mode.afterBubbleTap);
+  Future<void> _openAnalysis() => _setMode(_confirmBlocks != null ? OverlayPanelMode.confirmation : _mode.afterBubbleTap);
   Future<void> _closeAnalysis() => _setMode(_mode.afterClose);""",
     "overlay mode state")
 widget_replace(
@@ -201,7 +201,6 @@ widget_replace(
           _confirmBlocks = blocks;
           _confirmField = 'origin';
         });
-        _setMode(_mode.afterConfirmationRequest);
         break;""",
     "expand on template confirmation")
 widget_replace(
@@ -277,7 +276,7 @@ new_build = r'''  @override
               )
             : _FloatingWithMateLogo(
                 busy: _resizing,
-                hasOffer: _fare != null,
+                hasOffer: _fare != null || _confirmBlocks != null,
                 onTap: _openAnalysis,
               ),
       ),
