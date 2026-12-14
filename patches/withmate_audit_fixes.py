@@ -83,3 +83,37 @@ edit(
     'compare daily performance against daily equivalent',
 )
 print('WithMate financial goal-period normalization applied.')
+
+# Accessibility events can arrive more than once while Hive persistence is
+# awaiting completion. Move the state machine into a terminal phase before
+# the first await so duplicate Neshan readings cannot save duplicate trips.
+edit(
+    'lib/services/trip_session_service.dart',
+    'enum _SessionPhase { idle, offerSeen, originTimingDone, awaitingDestinationReading }',
+    'enum _SessionPhase { idle, offerSeen, originTimingDone, awaitingDestinationReading, finishing }',
+    'add terminal trip-finishing phase',
+)
+edit(
+    'lib/services/trip_session_service.dart',
+    '''  Future<void> _finishSession({required double timeToDestinationMin, double? distanceToDestinationKm}) async {
+    if (_fare == null || _timeToOriginMin == null) {''',
+    '''  Future<void> _finishSession({required double timeToDestinationMin, double? distanceToDestinationKm}) async {
+    if (_phase != _SessionPhase.awaitingDestinationReading) return;
+    _phase = _SessionPhase.finishing;
+    if (_fare == null || _timeToOriginMin == null) {''',
+    'lock trip completion before asynchronous persistence',
+)
+edit(
+    'lib/services/trip_session_service.dart',
+    '''    await DatabaseService.addTrip(trip);
+    _tripRankedController.add(trip);
+    _reset();''',
+    '''    try {
+      await DatabaseService.addTrip(trip);
+      _tripRankedController.add(trip);
+    } finally {
+      _reset();
+    }''',
+    'always release trip state after persistence attempt',
+)
+print('WithMate trip-session idempotency fix applied.')
