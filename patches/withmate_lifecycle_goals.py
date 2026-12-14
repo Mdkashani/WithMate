@@ -71,12 +71,16 @@ class OverlayService {
     _opening = true;
     final t = AppStrings(AppSettingsService.locale.value);
     try {
+      // Keep the native touch window small: the Flutter widget expands it only after the rider taps the logo.
       await FlutterOverlayWindow.showOverlay(
+        height: 76,
+        width: 76,
         overlayTitle: t.overlayServiceNotifTitle,
         overlayContent: t.overlayServiceNotifContent,
-        alignment: OverlayAlignment.topRight,
+        alignment: OverlayAlignment.bottomRight,
         flag: OverlayFlag.defaultFlag,
         enableDrag: true,
+        positionGravity: PositionGravity.auto,
       );
       _opening = false;
       _showing = true;
@@ -110,6 +114,374 @@ class OverlayService {
 }
 """
 (root / "lib/services/overlay_service.dart").write_text(overlay, encoding="utf-8")
+
+
+# Two-state overlay UI: compact logo bubble -> full-screen order review.
+mode_source = """/// Presentation states for the system overlay.
+enum OverlayPanelMode { bubble, analysis, confirmation, rejectReasons }
+
+extension OverlayPanelModeState on OverlayPanelMode {
+  bool get isExpanded => this != OverlayPanelMode.bubble;
+  OverlayPanelMode get afterBubbleTap =>
+      this == OverlayPanelMode.bubble ? OverlayPanelMode.analysis : this;
+  OverlayPanelMode get afterConfirmationRequest => OverlayPanelMode.confirmation;
+  OverlayPanelMode get afterRejectTap =>
+      this.isExpanded ? OverlayPanelMode.rejectReasons : this;
+  OverlayPanelMode get afterRejectCancel =>
+      this == OverlayPanelMode.rejectReasons ? OverlayPanelMode.analysis : this;
+  OverlayPanelMode get afterClose => OverlayPanelMode.bubble;
+}
+"""
+(root / "lib/overlay/overlay_panel_mode.dart").write_text(mode_source, encoding="utf-8")
+
+widget_path = root / "lib/overlay/profitability_overlay.dart"
+widget = widget_path.read_text(encoding="utf-8")
+def widget_replace(old, new, label):
+    global widget
+    if old not in widget:
+        raise SystemExit("Overlay UI patch anchor not found: " + label)
+    widget = widget.replace(old, new, 1)
+
+widget_replace(
+    "import '../utils/constants.dart';",
+    "import '../utils/constants.dart';\nimport 'overlay_panel_mode.dart';",
+    "mode import")
+widget_replace(
+    "  String? _destination;\n",
+    "  String? _origin;\n  String? _destination;\n",
+    "origin field")
+widget_replace(
+    "  bool _showRejectReasons = false;",
+    """  OverlayPanelMode _mode = OverlayPanelMode.bubble;
+  bool _resizing = false;
+  static const int _bubbleSize = 76;
+
+  Future<void> _setMode(OverlayPanelMode next) async {
+    if (!mounted || _resizing || next == _mode) return;
+    final wasExpanded = _mode.isExpanded;
+    final willExpand = next.isExpanded;
+    if (wasExpanded != willExpand) {
+      setState(() => _resizing = true);
+      try {
+        final resized = willExpand
+            ? await FlutterOverlayWindow.resizeOverlay(WindowSize.matchParent, WindowSize.fullCover, false)
+            : await FlutterOverlayWindow.resizeOverlay(_bubbleSize, _bubbleSize, true);
+        if (resized == false) {
+          if (mounted) setState(() => _resizing = false);
+          return;
+        }
+      } catch (_) {
+        if (mounted) setState(() => _resizing = false);
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _mode = next;
+      _resizing = false;
+    });
+  }
+
+  Future<void> _openAnalysis() => _setMode(_mode.afterBubbleTap);
+  Future<void> _closeAnalysis() => _setMode(_mode.afterClose);""",
+    "overlay mode state")
+widget_replace(
+    "          _destination = data!['destination'] as String?;",
+    "          _origin = data!['origin'] as String?;\n          _destination = data['destination'] as String?;",
+    "origin extraction")
+widget_replace(
+    """        setState(() {
+          _confirmPackage = data!['package'] as String;
+          _confirmBlocks = blocks;
+          _confirmField = 'origin';
+        });
+        break;""",
+    """        setState(() {
+          _confirmPackage = data!['package'] as String;
+          _confirmBlocks = blocks;
+          _confirmField = 'origin';
+        });
+        _setMode(_mode.afterConfirmationRequest);
+        break;""",
+    "expand on template confirmation")
+widget_replace(
+    """      setState(() {
+        _confirmPackage = null;
+        _confirmBlocks = null;
+      });
+    }""",
+    """      setState(() {
+        _confirmPackage = null;
+        _confirmBlocks = null;
+      });
+      _setMode(OverlayPanelMode.analysis);
+    }""",
+    "confirmation completion")
+widget_replace(
+    """    setState(() {
+      _showRejectReasons = false;
+      _destination = null;
+      _fare = null;
+      _etaMinutes = null;
+      _distanceKm = null;
+      _rank = null;
+    });
+  }""",
+    """    setState(() {
+      _origin = null;
+      _destination = null;
+      _fare = null;
+      _etaMinutes = null;
+      _distanceKm = null;
+      _rank = null;
+    });
+    _closeAnalysis();
+  }""",
+    "reject resets and collapses")
+
+build_start = widget.index("  @override\n  Widget build(BuildContext context) {", widget.index("class _ProfitabilityOverlayAppState"))
+build_end = widget.index("\n}\n\nclass _ProfitabilityBubble", build_start)
+new_build = r'''  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: Locale(_localeCode),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
+      home: Material(
+        color: Colors.transparent,
+        child: _mode.isExpanded
+            ? _ExpandedOrderReview(
+                mode: _mode,
+                blocks: _confirmBlocks,
+                activeField: _confirmField,
+                onConfirmTap: _confirmTap,
+                onClose: _closeAnalysis,
+                onReject: () => _setMode(_mode.afterRejectTap),
+                onRejectPick: _rejectTap,
+                onRejectCancel: () => _setMode(_mode.afterRejectCancel),
+                origin: _origin,
+                destination: _destination,
+                fare: _fare,
+                etaMinutes: _etaMinutes,
+                distanceKm: _distanceKm,
+                rank: _rank,
+                hourlyGoal: _hourlyGoal,
+                insightsActive: _insightsActive,
+                insightBestHour: _insightBestHour,
+                insightBestArea: _insightBestArea,
+              )
+            : _FloatingWithMateLogo(
+                busy: _resizing,
+                hasOffer: _fare != null,
+                onTap: _openAnalysis,
+              ),
+      ),
+    );
+  }'''
+widget = widget[:build_start] + new_build + widget[build_end:]
+
+# Do not invent a 12-minute route when the route service has not returned data.
+widget_replace(
+    """    final minutes = etaMinutes ?? 12.0;
+    final ratio = hasData ? (fare! / (hourlyGoal / 60 * minutes)) : 0.0;
+    final isGood = ratio >= 1.0;""",
+    """    final hasRouteEstimate = etaMinutes != null && etaMinutes! > 0 && hourlyGoal > 0;
+    final ratio = hasData && hasRouteEstimate ? (fare! / (hourlyGoal / 60 * etaMinutes!)) : 0.0;
+    final isGood = hasData && hasRouteEstimate && ratio >= 1.0;""",
+    "remove guessed ETA")
+widget_replace(
+    "(hasData ? (isGood ? t.overlayWorthIt : t.overlayNotWorthIt) : t.appName)",
+    "(hasData ? (hasRouteEstimate ? (isGood ? t.overlayWorthIt : t.overlayNotWorthIt) : t.overlayWaitingForRoute) : t.appName)",
+    "truthful incomplete route state")
+widget_replace(
+    "color: hasData ? (isGood ? AppColors.successGreen : AppColors.errorRed) : Colors.white,",
+    "color: hasData ? (hasRouteEstimate ? (isGood ? AppColors.successGreen : AppColors.errorRed) : AppColors.accentOrange) : Colors.white,",
+    "incomplete route color")
+
+insert_widgets = r'''
+class _FloatingWithMateLogo extends StatelessWidget {
+  final bool busy;
+  final bool hasOffer;
+  final VoidCallback onTap;
+  const _FloatingWithMateLogo({required this.busy, required this.hasOffer, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: GestureDetector(
+      onTap: busy ? null : onTap,
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFF00BAA9), Color(0xFF0D1B2A), Color(0xFFFFC107)],
+          ),
+          border: Border.all(color: Colors.white.withOpacity(0.9), width: 2),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 4))],
+        ),
+        child: Stack(alignment: Alignment.center, children: [
+          const Text('W', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900, height: 1)),
+          Positioned(right: 12, bottom: 12, child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFFFFC107), shape: BoxShape.circle))),
+          if (busy) const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+          if (hasOffer && !busy) Positioned(right: 3, top: 3, child: Container(width: 10, height: 10, decoration: const BoxDecoration(color: Color(0xFF20C6C1), shape: BoxShape.circle, border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 1.5)))),
+        ]),
+      ),
+    ),
+  );
+}
+
+class _ExpandedOrderReview extends StatelessWidget {
+  final OverlayPanelMode mode;
+  final List<ExtractedTextBlock>? blocks;
+  final String activeField;
+  final Future<void> Function(ExtractedTextBlock, Size) onConfirmTap;
+  final VoidCallback onClose;
+  final VoidCallback onReject;
+  final void Function(String) onRejectPick;
+  final VoidCallback onRejectCancel;
+  final String? origin;
+  final String? destination;
+  final double? fare;
+  final double? etaMinutes;
+  final double? distanceKm;
+  final TripRank? rank;
+  final double hourlyGoal;
+  final bool insightsActive;
+  final int? insightBestHour;
+  final String? insightBestArea;
+
+  const _ExpandedOrderReview({
+    required this.mode, required this.blocks, required this.activeField,
+    required this.onConfirmTap, required this.onClose, required this.onReject,
+    required this.onRejectPick, required this.onRejectCancel,
+    required this.origin, required this.destination, required this.fare,
+    required this.etaMinutes, required this.distanceKm, required this.rank,
+    required this.hourlyGoal, required this.insightsActive,
+    required this.insightBestHour, required this.insightBestArea,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppStrings.of(context);
+    return Stack(fit: StackFit.expand, children: [
+      // Android 12+ native WindowManager blur-behind is applied by the build patch.
+      // This translucent scrim is the fallback where system blur is unavailable.
+      GestureDetector(onTap: onClose, child: const ColoredBox(color: Color(0xB80A1422))),
+      SafeArea(child: Center(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 390), child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: const Color(0xF20D1B2A),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0x9900BAA9), width: 1.4),
+            boxShadow: const [BoxShadow(color: Color(0x77000000), blurRadius: 28, offset: Offset(0, 12))],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Container(width: 42, height: 42, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF00BAA9), Color(0xFF0D1B2A), Color(0xFFFFC107)])), child: const Center(child: Text('W', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)))),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('WithMate', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                Text(mode == OverlayPanelMode.confirmation ? t.tripConfirmHint : 'بررسی و تحلیل سفارش', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              ])),
+              IconButton(onPressed: onClose, icon: const Icon(Icons.close, color: Colors.white70)),
+            ]),
+            const SizedBox(height: 14),
+            if (mode == OverlayPanelMode.confirmation && blocks != null)
+              _ConfirmationPanel(blocks: blocks!, activeField: activeField, onTap: onConfirmTap)
+            else if (mode == OverlayPanelMode.rejectReasons)
+              _RejectReasonPanel(onPick: onRejectPick, onCancel: onRejectCancel)
+            else ...[
+              const Text('تحلیل آخرین اطلاعات دریافت‌شده از اپ سفارش', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              const SizedBox(height: 10),
+              _ProfitabilityBubble(
+                destination: destination, fare: fare, etaMinutes: etaMinutes,
+                distanceKm: distanceKm, rank: rank, hourlyGoal: hourlyGoal,
+                insightsActive: insightsActive, insightBestHour: insightBestHour,
+                insightBestArea: insightBestArea, onReject: onReject,
+              ),
+              const SizedBox(height: 12),
+              _CheckLine(label: 'مبدأ سفارش', complete: origin != null),
+              _CheckLine(label: 'کرایه سفارش', complete: fare != null),
+              _CheckLine(label: 'مقصد سفارش', complete: destination != null),
+              _CheckLine(label: 'زمان مسیر', complete: etaMinutes != null),
+              _CheckLine(label: 'مسافت مسیر', complete: distanceKm != null),
+              const SizedBox(height: 8),
+              const Text('تحلیل بر اساس اطلاعاتی است که سرویس دسترسی از صفحه سفارش دریافت کرده است. اگر داده‌ها ناقص باشند، نتیجه قطعی نمایش داده نمی‌شود.', style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.5)),
+            ],
+          ]),
+        )),
+      ))),
+    ]);
+  }
+}
+
+class _CheckLine extends StatelessWidget {
+  final String label;
+  final bool complete;
+  const _CheckLine({required this.label, required this.complete});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(children: [
+      Icon(complete ? Icons.check_circle : Icons.radio_button_unchecked, size: 16, color: complete ? const Color(0xFF20C6C1) : Colors.white38),
+      const SizedBox(width: 8),
+      Expanded(child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12))),
+      Text(complete ? 'دریافت شد' : 'در انتظار', style: TextStyle(color: complete ? const Color(0xFF20C6C1) : Colors.white38, fontSize: 10)),
+    ]),
+  );
+}
+
+'''
+widget_replace(
+    "class _ProfitabilityBubble extends StatelessWidget {",
+    insert_widgets + "class _ProfitabilityBubble extends StatelessWidget {",
+    "insert expanded review widgets")
+widget_replace(
+    "  String get overlayWaitingForRequest => _t('منتظر سفارشیم...', 'Waiting for a request...');",
+    "  String get overlayWaitingForRequest => _t('منتظر سفارشیم...', 'Waiting for a request...');\n  String get overlayWaitingForRoute => _t('اطلاعات مسیر کامل نیست', 'Route data is incomplete');",
+    "localize missing route state") if False else None
+
+widget_path.write_text(widget, encoding="utf-8")
+
+# Add a small, isolated state-machine test before the existing widget smoke test.
+mode_test = """import 'package:flutter_test/flutter_test.dart';
+import 'package:withmate/overlay/overlay_panel_mode.dart';
+
+void main() {
+  group('OverlayPanelMode', () {
+    test('starts as a compact bubble and expands only after a tap', () {
+      const mode = OverlayPanelMode.bubble;
+      expect(mode.isExpanded, isFalse);
+      expect(mode.afterBubbleTap, OverlayPanelMode.analysis);
+      expect(mode.afterBubbleTap.isExpanded, isTrue);
+    });
+    test('an unlearned order opens the full-screen confirmation panel', () {
+      expect(OverlayPanelMode.bubble.afterConfirmationRequest, OverlayPanelMode.confirmation);
+      expect(OverlayPanelMode.confirmation.isExpanded, isTrue);
+    });
+    test('reject reasons can be cancelled back to analysis', () {
+      expect(OverlayPanelMode.analysis.afterRejectTap, OverlayPanelMode.rejectReasons);
+      expect(OverlayPanelMode.rejectReasons.afterRejectCancel, OverlayPanelMode.analysis);
+    });
+    test('closing returns to the compact bubble', () {
+      expect(OverlayPanelMode.analysis.afterClose, OverlayPanelMode.bubble);
+      expect(OverlayPanelMode.confirmation.afterClose.isExpanded, isFalse);
+    });
+  });
+}
+"""
+(root / "test/overlay_panel_mode_test.dart").write_text(mode_test, encoding="utf-8")
+
 
 edit("lib/main.dart", "import 'services/notification_service.dart';",
   "import 'services/notification_service.dart';\nimport 'services/overlay_service.dart';", "overlay service import")
