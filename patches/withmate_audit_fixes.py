@@ -118,3 +118,93 @@ edit(
 )
 print('WithMate trip-session idempotency fix applied.')
 
+
+# Notification taps need real named routes and a deferred route path when
+# Android cold-starts the process before Navigator is mounted.
+route_source = """import 'package:flutter/widgets.dart';
+import 'screens/daily_questions_screen.dart';
+import 'screens/check_in_screen.dart';
+
+Map<String, WidgetBuilder> buildWithMateRoutes() => {
+  '/dailyQuestions': (_) => const DailyQuestionsScreen(),
+  '/checkIn': (_) => const CheckInScreen(),
+};
+"""
+route_file = root / 'lib/app_routes.dart'
+route_file.write_text(route_source, encoding='utf-8')
+print('Created lib/app_routes.dart with notification destinations.')
+
+edit(
+    'lib/main.dart',
+    "import 'screens/splash_screen.dart';",
+    "import 'screens/splash_screen.dart';\nimport 'app_routes.dart';",
+    'import notification route table',
+)
+edit(
+    'lib/main.dart',
+    "              navigatorKey: navigatorKey,\n              title: 'WithMate',",
+    "              navigatorKey: navigatorKey,\n              routes: buildWithMateRoutes(),\n              title: 'WithMate',",
+    'register named notification destinations',
+)
+edit(
+    'lib/main.dart',
+    "    WidgetsBinding.instance.addPostFrameCallback((_) {\n      OverlayService.restoreForCurrentShift(",
+    "    WidgetsBinding.instance.addPostFrameCallback((_) {\n      NotificationService.instance.navigatePendingNotification();\n      OverlayService.restoreForCurrentShift(",
+    'deliver cold-start notification after Navigator mounts',
+)
+
+edit(
+    'lib/services/notification_service.dart',
+    '  bool _initialized = false;',
+    '  bool _initialized = false;\n  String? _pendingRoute;',
+    'retain notification route until Navigator is ready',
+)
+edit(
+    'lib/services/notification_service.dart',
+    "    await _plugin.initialize(initSettings, onDidReceiveNotificationResponse: _onNotificationTapped);",
+    "    await _plugin.initialize(initSettings, onDidReceiveNotificationResponse: _onNotificationTapped);\n    final launchDetails = await _plugin.getNotificationAppLaunchDetails();\n    if (launchDetails?.didNotificationLaunchApp == true) {\n      _pendingRoute = launchDetails?.notificationResponse?.payload;\n    }",
+    'capture notification cold-start payload',
+)
+edit(
+    'lib/services/notification_service.dart',
+    """  void _onNotificationTapped(NotificationResponse response) {
+    final route = response.payload;
+    if (route == null) return;
+    navigatorKey.currentState?.pushNamed(route);
+  }""",
+    """  void _onNotificationTapped(NotificationResponse response) {
+    final route = response.payload;
+    if (route == null) return;
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) {
+      _pendingRoute = route;
+      return;
+    }
+    navigator.pushNamed(route);
+  }
+
+  void navigatePendingNotification() {
+    final route = _pendingRoute;
+    if (route == null) return;
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) return;
+    _pendingRoute = null;
+    navigator.pushNamed(route);
+  }""",
+    'queue notification navigation until app is ready',
+)
+
+edit(
+    'lib/screens/onboarding_screen.dart',
+    "import '../services/app_settings_service.dart';",
+    "import '../services/app_settings_service.dart';\nimport '../services/notification_service.dart';",
+    'import morning reminder scheduler',
+)
+edit(
+    'lib/screens/onboarding_screen.dart',
+    "    await box.put('profile', profile);",
+    "    await box.put('profile', profile);\n    await NotificationService.instance.scheduleDailyMorningAlarm(userName: profile.name);",
+    'schedule the 8am reminder immediately after onboarding',
+)
+
+print('WithMate notification routing and onboarding reminder fixes applied.')
