@@ -1,5 +1,6 @@
 # .github/workflows/build.yml
 # Builds the WithMate Android APK in the cloud (no computer needed).
+# Android plugin compileSdk compatibility is patched in CI after pub get.
 # Works with EITHER layout in the repo root:
 #   (a) WithMate-project.zip   (the zip I gave you - this workflow unzips it), or
 #   (b) the project files themselves (pubspec.yaml at the root, or inside a WithMate/ folder).
