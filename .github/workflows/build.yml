@@ -67,7 +67,7 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           # flutter_overlay_window ^0.4.6 does not exist on pub.dev -> stay on the 0.4.x line
-          sed -i -E 's/^(\s*flutter_overlay_window:).*/\1 0.4.5/' pubspec.yaml
+          sed -i -E 's/^(\s*flutter_overlay_window:).*/\1 1.0.2/' pubspec.yaml
           if ! flutter pub get; then
             echo "::warning::0.4.x not resolvable, trying any version of flutter_overlay_window"
             sed -i -E 's/^(\s*flutter_overlay_window:).*/\1 any/' pubspec.yaml
