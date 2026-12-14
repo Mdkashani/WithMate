@@ -157,3 +157,10 @@ edit(
     "      await TripSessionService.instance.handleNeshanReading(blocks.map((b) => b.text).toList());",
     "await trip-session persistence from accessibility callback",
 )
+
+edit(
+    "lib/services/notification_service.dart",
+    "      matchDateTimeComponents: DateTimeComponents.time, // repeats daily at this time",
+    "      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,\\n      matchDateTimeComponents: DateTimeComponents.time, // repeats daily at this time",
+    "match flutter_local_notifications 17.x zonedSchedule API",
+)
