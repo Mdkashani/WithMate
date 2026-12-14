@@ -270,6 +270,191 @@ edit("lib/screens/financial_goals_screen.dart",
                         const SizedBox(height: AppSpacing.sm),
                         SizedBox(""", "daily savings UI")
 
+# Restore Neshan markers with its current "position" API and provide explicit GPS recentering.
+map_file = root / "lib/screens/map_screen.dart"
+map_source = map_file.read_text(encoding="utf-8")
+map_source = map_source.replace("NeshanMarker(id: 'origin', latLng: _origin!)", "NeshanMarker(id: 'origin', position: _origin!, title: 'موقعیت من', color: AppColors.primaryTeal)")
+map_source = map_source.replace("NeshanMarker(id: 'destination', latLng: _destination!)", "NeshanMarker(id: 'destination', position: _destination!, title: 'مقصد سفارش', color: AppColors.accentOrange)")
+map_source = map_source.replace("  bool _usingRealDestination = false;\n", "  bool _usingRealDestination = false;\n  bool _originIsLive = false;\n  bool _refreshingLocation = false;\n")
+map_source = map_source.replace("_tripSub = AppSettingsService.watchCurrentTrip().listen((_) => _load());", "_tripSub = AppSettingsService.watchCurrentTrip().listen((_) => _load(requestGps: false, showLoading: false));")
+map_source = map_source.replace("    _tripSub?.cancel();\n    super.dispose();", "    _tripSub?.cancel();\n    _controller.dispose();\n    super.dispose();")
+old_load = """  Future<void> _load() async {
+    final position = await LocationService.getCurrentPosition();
+    final origin = position != null
+        ? LatLng(position.latitude, position.longitude)
+        : const LatLng(35.7219, 51.3347); // fallback if GPS/permission unavailable
+
+    // Real destination once the Accessibility Service + Template Learning
+    // have actually read and geocoded one (see main.dart's _resolveRoute);
+    // otherwise an offset placeholder so the screen still shows *something*
+    // before the first real order of the session.
+    final realDest = AppSettingsService.currentTripDestination();
+    final destination = realDest != null
+        ? LatLng(realDest.latitude, realDest.longitude)
+        : LatLng(origin.latitude + 0.01, origin.longitude + 0.02);
+
+    final route = await NeshanService.getRoute(
+      originLat: origin.latitude,
+      originLng: origin.longitude,
+      destLat: destination.latitude,
+      destLng: destination.longitude,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _origin = origin;
+      _destination = destination;
+      _destinationText = realDest != null ? AppSettingsService.currentTripDestinationText() : null;
+      _usingRealDestination = realDest != null;
+      _route = route;
+      _loading = false;
+    });
+
+    await _controller.ready;
+    _controller.moveToLocation(origin.latitude, origin.longitude, zoom: 14);
+
+    final points = route?.polylinePoints.map((p) => LatLng(p[0], p[1])).toList() ?? [origin, destination];
+    _controller.addPolyline(
+      NeshanPolyline(id: 'route', coordinates: points, color: AppColors.primaryTeal, width: 5),
+    );
+  }
+"""
+new_load = """  Future<void> _load({bool requestGps = true, bool showFeedback = false, bool showLoading = true}) async {
+    if (showLoading && mounted) setState(() => _loading = true);
+    LatLng? origin = _origin;
+    var originIsLive = _originIsLive;
+
+    if (requestGps) {
+      try {
+        final position = await LocationService.getCurrentPosition();
+        if (position != null) {
+          origin = LatLng(position.latitude, position.longitude);
+          originIsLive = true;
+        } else {
+          originIsLive = false;
+        }
+      } catch (_) {
+        originIsLive = false;
+      }
+    }
+
+    // Use an explicitly saved city or last-known point; never fake Tehran as live GPS.
+    if (origin == null) {
+      final saved = AppSettingsService.manualCityCoords() ?? AppSettingsService.lastKnownLocation();
+      if (saved != null) origin = LatLng(saved.latitude, saved.longitude);
+    }
+
+    final realDest = AppSettingsService.currentTripDestination();
+    final destination = realDest == null ? null : LatLng(realDest.latitude, realDest.longitude);
+    NeshanRoute? route;
+    if (origin != null && destination != null) {
+      route = await NeshanService.getRoute(
+        originLat: origin.latitude, originLng: origin.longitude,
+        destLat: destination.latitude, destLng: destination.longitude,
+      );
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _origin = origin;
+      _originIsLive = originIsLive;
+      _destination = destination;
+      _destinationText = realDest == null ? null : AppSettingsService.currentTripDestinationText();
+      _usingRealDestination = realDest != null;
+      _route = route;
+      _loading = false;
+    });
+
+    try {
+      await _controller.ready;
+      if (!mounted) return;
+      if (origin != null) _controller.moveToLocation(origin.latitude, origin.longitude, zoom: 14);
+      _controller.updateMarkers(_mapMarkers);
+      final points = route?.polylinePoints.map((p) => LatLng(p[0], p[1])).toList() ?? <LatLng>[];
+      _controller.updatePolylines(points.isEmpty
+          ? <NeshanPolyline>[]
+          : [NeshanPolyline(id: 'route', coordinates: points, color: AppColors.primaryTeal, width: 5)]);
+    } catch (_) {
+      // The map may still be initializing; its next rebuild receives markers.
+    }
+
+    if (showFeedback && mounted) {
+      final strings = AppStrings.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(originIsLive ? strings.mapLocationUpdated : strings.mapLocationPermissionError)),
+      );
+    }
+  }
+
+  List<NeshanMarker> get _mapMarkers => [
+    if (_origin != null)
+      NeshanMarker(id: 'origin', position: _origin!, title: _originIsLive ? 'موقعیت زنده من' : 'موقعیت ذخیره‌شده', color: AppColors.primaryTeal),
+    if (_destination != null)
+      NeshanMarker(id: 'destination', position: _destination!, title: 'مقصد سفارش', color: AppColors.accentOrange),
+  ];
+
+  Future<void> _refreshLocation() async {
+    if (_refreshingLocation) return;
+    setState(() => _refreshingLocation = true);
+    try {
+      await _load(requestGps: true, showFeedback: true, showLoading: false);
+    } finally {
+      if (mounted) setState(() => _refreshingLocation = false);
+    }
+  }
+"""
+if old_load not in map_source: raise SystemExit("Map _load anchor not found")
+map_source = map_source.replace(old_load, new_load, 1)
+map_source = map_source.replace("""markers: [
+              if (_origin != null) NeshanMarker(id: 'origin', latLng: _origin!),
+              if (_destination != null) NeshanMarker(id: 'destination', latLng: _destination!),
+            ],""", "markers: _mapMarkers,")
+map_source = map_source.replace("""          if (_loading) const Positioned.fill(child: Center(child: CircularProgressIndicator(color: AppColors.primaryTeal))),
+          Positioned(
+            left: AppSpacing.md,""", """          if (_loading) const Positioned.fill(child: Center(child: CircularProgressIndicator(color: AppColors.primaryTeal))),
+          Positioned(
+            top: AppSpacing.md,
+            right: AppSpacing.md,
+            child: FloatingActionButton.small(
+              heroTag: 'withmate-map-my-location',
+              onPressed: _refreshingLocation ? null : _refreshLocation,
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              child: _refreshingLocation
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryTeal))
+                  : const Icon(Icons.my_location, color: AppColors.primaryTeal),
+            ),
+          ),
+          if (!_originIsLive)
+            Positioned(
+              top: AppSpacing.md,
+              left: AppSpacing.md,
+              right: 76,
+              child: Material(
+                color: Theme.of(context).colorScheme.surface.withOpacity(0.92),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Text(_origin == null ? AppStrings.of(context).mapLocationPermissionError : AppStrings.of(context).mapUsingSavedLocation,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11)),
+                ),
+              ),
+            ),
+          Positioned(
+            left: AppSpacing.md,""")
+old_route = "minutes != null ? '$minutes " + chr(36) + "{strings.minutesUnit} · $km " + chr(36) + "{strings.kmUnit}' : strings.calculating,"
+map_source = map_source.replace(old_route, "minutes != null ? '$minutes " + chr(36) + "{strings.minutesUnit} · $km " + chr(36) + "{strings.kmUnit}' : strings.mapRouteUnavailable,")
+map_file.write_text(map_source, encoding="utf-8")
+print("Patched lib/screens/map_screen.dart: live GPS recenter, truthful fallback, markers and route refresh")
+
+edit("lib/utils/app_strings.dart",
+  "  String get calculating => _t('در حال محاسبه...', 'Calculating...');",
+  """  String get calculating => _t('در حال محاسبه...', 'Calculating...');
+  String get mapLocationUpdated => _t('موقعیت به‌روز شد.', 'Location updated.');
+  String get mapLocationPermissionError => _t('موقعیت دریافت نشد؛ GPS و مجوز مکان را بررسی کن.', 'Could not get location. Check GPS and location permission.');
+  String get mapUsingSavedLocation => _t('موقعیت ذخیره‌شده نمایش داده می‌شود؛ GPS زنده نیست.', 'Showing saved location; live GPS is unavailable.');
+  String get mapRouteUnavailable => _t('مسیر فعلاً در دسترس نیست؛ مقصد سفارش یا پاسخ سرویس مسیر موجود نیست.', 'Route unavailable; no order destination or routing response.');""",
+  "map status messages")
+
 test_dir = root / "test"
 test_dir.mkdir(parents=True, exist_ok=True)
 (test_dir / "user_goal_test.dart").write_text("""import 'package:flutter_test/flutter_test.dart';
