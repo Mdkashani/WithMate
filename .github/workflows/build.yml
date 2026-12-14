@@ -46,6 +46,10 @@ jobs:
             echo "No overrides folder."
           fi
 
+      - name: Apply lifecycle and financial-goal fixes
+        run: |
+          python3 patches/withmate_lifecycle_goals.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -324,6 +328,10 @@ jobs:
           set -o pipefail
           flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt
 
+
+      - name: Run Flutter unit and widget tests
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter test --reporter expanded
 
       - name: Inspect background entrypoint wiring
         working-directory: ${{ env.PROJECT_DIR }}
