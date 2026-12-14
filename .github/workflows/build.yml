@@ -204,7 +204,7 @@ jobs:
               <service
                   android:name=".MiyareAccessibilityService"
                   android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-                  android:exported="false">
+                  android:exported="true">
                   <intent-filter>
                       <action android:name="android.accessibilityservice.AccessibilityService" />
                   </intent-filter>
@@ -241,6 +241,10 @@ jobs:
           print('Manifest patched')
           PY
           cat android/app/src/main/AndroidManifest.xml
+
+      - name: Verify Android accessibility service manifest
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: python3 ../patches/test_android_manifest.py android/app/src/main/AndroidManifest.xml
 
       - name: flutter pub get
         working-directory: ${{ env.PROJECT_DIR }}
