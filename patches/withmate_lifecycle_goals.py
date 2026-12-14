@@ -156,6 +156,15 @@ widget_replace(
     "import '../utils/constants.dart';\nimport 'overlay_panel_mode.dart';",
     "mode import")
 widget_replace(
+    """  // TODO: this should come from UserProfile.incomeGoalAmount / working
+  // hours. Simplest wiring: when the main app opens, read the profile and
+  // call FlutterOverlayWindow.shareData({'type':'hourlyGoal','value': ...})
+  // so the overlay isolate never needs to touch Hive directly.
+  double _hourlyGoal = 150000;""",
+    """  // The foreground isolate pushes the rider's actual target.
+  double _hourlyGoal = 0;""",
+    "remove hardcoded hourly target")
+widget_replace(
     "  String? _destination;\n",
     "  String? _origin;\n  String? _destination;\n",
     "origin field")
