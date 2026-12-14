@@ -301,6 +301,12 @@ widget_replace(
     "color: hasData ? (isGood ? AppColors.successGreen : AppColors.errorRed) : Colors.white,",
     "color: hasData ? (hasRouteEstimate ? (isGood ? AppColors.successGreen : AppColors.errorRed) : AppColors.accentOrange) : Colors.white,",
     "incomplete route color")
+widget_replace(
+    """Icon(isGood ? Icons.thumb_up : Icons.thumb_down,
+                    color: isGood ? AppColors.successGreen : AppColors.errorRed, size: 16)""",
+    """Icon(!hasData ? Icons.hourglass_empty : !hasRouteEstimate ? Icons.route : isGood ? Icons.thumb_up : Icons.thumb_down,
+                    color: !hasData ? Colors.white70 : !hasRouteEstimate ? AppColors.accentOrange : isGood ? AppColors.successGreen : AppColors.errorRed, size: 16)""",
+    "avoid false negative icon when route data is missing")
 
 insert_widgets = r'''
 class _FloatingWithMateLogo extends StatelessWidget {
