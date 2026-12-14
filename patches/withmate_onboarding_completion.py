@@ -13,20 +13,18 @@ def patch_source(source: str) -> str:
       debugPrint('WithMate: could not schedule the morning reminder: $error');
       debugPrintStack(stackTrace: stackTrace);
     }"""
-    if new in source:
-        return source
-    if old not in source:
-        raise SystemExit('Onboarding reminder scheduling anchor not found')
-    return source.replace(old, new, 1)
+    if new not in source:
+        if old not in source:
+            raise SystemExit('Onboarding reminder scheduling anchor not found')
+        source = source.replace(old, new, 1)
+    return source
 
 
 def patch_main_source(source: str) -> str:
-    old = """  await NotificationService.instance.init();
-  final profile = Hive.box<UserProfile>(HiveBoxes.userProfile).get('profile');
-  if (profile != null) {
-    await NotificationService.instance.scheduleDailyMorningAlarm(userName: profile.name);
-  }"""
-    new = """  var notificationsReady = false;
+    # Patch small, stable anchors independently because earlier lifecycle
+    # patches add overlay initialization between profile lookup and scheduling.
+    init_old = "  await NotificationService.instance.init();"
+    init_new = """  var notificationsReady = false;
   try {
     await NotificationService.instance.init();
     notificationsReady = true;
@@ -34,23 +32,32 @@ def patch_main_source(source: str) -> str:
     // Notification permission/plugin failures must never prevent app startup.
     debugPrint('WithMate: notification initialization failed: $error');
     debugPrintStack(stackTrace: stackTrace);
-  }
+  }"""
+    if init_new not in source:
+        if init_old not in source:
+            raise SystemExit('Main notification initialization anchor not found')
+        source = source.replace(init_old, init_new, 1)
 
-  final profile = Hive.box<UserProfile>(HiveBoxes.userProfile).get('profile');
-  if (profile != null && notificationsReady) {
-    try {
+    condition_old = "  if (profile != null) {"
+    condition_new = "  if (profile != null && notificationsReady) {"
+    if condition_new not in source:
+        if condition_old not in source:
+            raise SystemExit('Main profile notification condition anchor not found')
+        source = source.replace(condition_old, condition_new, 1)
+
+    schedule_old = "    await NotificationService.instance.scheduleDailyMorningAlarm(userName: profile.name);"
+    schedule_new = """    try {
       await NotificationService.instance.scheduleDailyMorningAlarm(userName: profile.name);
     } catch (error, stackTrace) {
       // Exact-alarm access is optional on some Android versions/OEM builds.
       debugPrint('WithMate: morning reminder scheduling failed: $error');
       debugPrintStack(stackTrace: stackTrace);
-    }
-  }"""
-    if new in source:
-        return source
-    if old not in source:
-        raise SystemExit('Main notification startup anchor not found')
-    return source.replace(old, new, 1)
+    }"""
+    if schedule_new not in source:
+        if schedule_old not in source:
+            raise SystemExit('Main morning reminder scheduling anchor not found')
+        source = source.replace(schedule_old, schedule_new, 1)
+    return source
 
 
 def apply(root: Path) -> None:
