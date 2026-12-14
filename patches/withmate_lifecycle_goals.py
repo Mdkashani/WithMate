@@ -57,7 +57,6 @@ class OverlayService {
 
   static Future<void> onAppLifecycleChanged(AppLifecycleState state) async {
     _lifecycle = state;
-    ++_generation;
     if (state == AppLifecycleState.resumed) {
       await _closeOverlay();
     } else if (state == AppLifecycleState.paused && _shiftEligible && _permissionGranted) {
@@ -98,7 +97,7 @@ class OverlayService {
     // Native overlay state can outlive this isolate's in-memory flag.
     try { await FlutterOverlayWindow.closeOverlay(); } catch (_) {
       // Already closed or platform service unavailable.
-    } finally { _showing = false; _opening = false; }
+    } finally { _showing = false; }
   }
 
   /// Invalidate pending work so a late Future cannot resurrect the overlay.
