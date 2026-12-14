@@ -20,15 +20,57 @@ def patch_source(source: str) -> str:
     return source.replace(old, new, 1)
 
 
+def patch_main_source(source: str) -> str:
+    old = """  await NotificationService.instance.init();
+  final profile = Hive.box<UserProfile>(HiveBoxes.userProfile).get('profile');
+  if (profile != null) {
+    await NotificationService.instance.scheduleDailyMorningAlarm(userName: profile.name);
+  }"""
+    new = """  var notificationsReady = false;
+  try {
+    await NotificationService.instance.init();
+    notificationsReady = true;
+  } catch (error, stackTrace) {
+    // Notification permission/plugin failures must never prevent app startup.
+    debugPrint('WithMate: notification initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+
+  final profile = Hive.box<UserProfile>(HiveBoxes.userProfile).get('profile');
+  if (profile != null && notificationsReady) {
+    try {
+      await NotificationService.instance.scheduleDailyMorningAlarm(userName: profile.name);
+    } catch (error, stackTrace) {
+      // Exact-alarm access is optional on some Android versions/OEM builds.
+      debugPrint('WithMate: morning reminder scheduling failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }"""
+    if new in source:
+        return source
+    if old not in source:
+        raise SystemExit('Main notification startup anchor not found')
+    return source.replace(old, new, 1)
+
+
 def apply(root: Path) -> None:
-    path = root / 'lib/screens/onboarding_screen.dart'
-    source = path.read_text(encoding='utf-8')
-    patched = patch_source(source)
-    if patched != source:
-        path.write_text(patched, encoding='utf-8')
+    onboarding_path = root / 'lib/screens/onboarding_screen.dart'
+    onboarding_source = onboarding_path.read_text(encoding='utf-8')
+    patched_onboarding = patch_source(onboarding_source)
+    if patched_onboarding != onboarding_source:
+        onboarding_path.write_text(patched_onboarding, encoding='utf-8')
         print('Patched onboarding: reminder failure no longer blocks registration completion.')
     else:
         print('Onboarding completion patch already applied.')
+
+    main_path = root / 'lib/main.dart'
+    main_source = main_path.read_text(encoding='utf-8')
+    patched_main = patch_main_source(main_source)
+    if patched_main != main_source:
+        main_path.write_text(patched_main, encoding='utf-8')
+        print('Patched startup: notification failures no longer block app launch.')
+    else:
+        print('Notification startup guard already applied.')
 
 
 if __name__ == '__main__':
