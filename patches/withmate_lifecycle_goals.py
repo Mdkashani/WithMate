@@ -302,6 +302,16 @@ widget_replace(
     "color: hasData ? (hasRouteEstimate ? (isGood ? AppColors.successGreen : AppColors.errorRed) : AppColors.accentOrange) : Colors.white,",
     "incomplete route color")
 widget_replace(
+    """color: isGood ? AppColors.successGreen : AppColors.errorRed, width: 2),""",
+    """color: hasData && !hasRouteEstimate ? AppColors.accentOrange : isGood ? AppColors.successGreen : AppColors.errorRed, width: 2),""",
+    "amber border while route data is incomplete")
+widget_replace(
+    """    // Falls back to a rough estimate until a real route duration (from
+    // NeshanService.getRoute) has been pushed in via shareData.""",
+    """    // No synthetic ETA: profitability is not judged until a real route
+    // duration has been returned by NeshanService and pushed via shareData.""",
+    "remove stale estimated-route comment")
+widget_replace(
     """Icon(isGood ? Icons.thumb_up : Icons.thumb_down,
                     color: isGood ? AppColors.successGreen : AppColors.errorRed, size: 16)""",
     """Icon(!hasData ? Icons.hourglass_empty : !hasRouteEstimate ? Icons.route : isGood ? Icons.thumb_up : Icons.thumb_down,
