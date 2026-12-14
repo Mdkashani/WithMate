@@ -28,11 +28,11 @@ class WithMateApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        val engine = FlutterEngine(this)
         val appBundlePath = FlutterInjector.instance()
             .flutterLoader()
             .findAppBundlePath()
 
-        val engine = FlutterEngine(this)
         engine.dartExecutor.executeDartEntrypoint(
             DartExecutor.DartEntrypoint(
                 appBundlePath,
