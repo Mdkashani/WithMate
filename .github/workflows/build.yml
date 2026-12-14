@@ -59,6 +59,11 @@ jobs:
         run: |
           python3 patches/withmate_quality_fixes.py "$PROJECT_DIR"
 
+      - name: Test and patch notification schedule policy
+        run: |
+          python3 -m unittest discover -s patches -p 'test_notification_schedule.py' -v
+          python3 patches/withmate_notification_schedule.py "$PROJECT_DIR"
+
       - name: Apply line-by-line financial goal audit fixes
         run: python3 patches/withmate_audit_fixes.py "$PROJECT_DIR"
 
