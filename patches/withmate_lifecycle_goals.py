@@ -455,6 +455,11 @@ edit("lib/utils/app_strings.dart",
   String get mapRouteUnavailable => _t('مسیر فعلاً در دسترس نیست؛ مقصد سفارش یا پاسخ سرویس مسیر موجود نیست.', 'Route unavailable; no order destination or routing response.');""",
   "map status messages")
 
+edit("test/widget_test.dart",
+  "      await tester.pump();\n\n      expect(tester.takeException(), isNull);",
+  "      await tester.pump();\n      for (var i = 0; i < 8; i++) { await tester.pump(const Duration(milliseconds: 600)); }\n      await tester.pumpAndSettle();\n\n      expect(tester.takeException(), isNull);",
+  "let the existing 7-step splash animation finish in the widget smoke test")
+
 test_dir = root / "test"
 test_dir.mkdir(parents=True, exist_ok=True)
 (test_dir / "user_goal_test.dart").write_text("""import 'package:flutter_test/flutter_test.dart';
