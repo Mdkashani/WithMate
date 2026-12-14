@@ -31,6 +31,8 @@ void main() {
     await service.handleNeshanReading(['10 دقیقه', '2 کیلومتر']);
     service.handleDeliveryAppReading(destinationText: 'مقصد');
     await service.handleNeshanReading(['25 دقیقه', '5 کیلومتر']);
+    // The broadcast stream delivers asynchronously; let its queued event run.
+    await Future<void>.delayed(Duration.zero);
 
     expect(DatabaseService.allTrips(), hasLength(1));
     expect(published, hasLength(1));
