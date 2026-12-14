@@ -278,6 +278,7 @@ map_source = map_source.replace("NeshanMarker(id: 'destination', latLng: _destin
 map_source = map_source.replace("  bool _usingRealDestination = false;\n", "  bool _usingRealDestination = false;\n  bool _originIsLive = false;\n  bool _refreshingLocation = false;\n")
 map_source = map_source.replace("_tripSub = AppSettingsService.watchCurrentTrip().listen((_) => _load());", "_tripSub = AppSettingsService.watchCurrentTrip().listen((_) => _load(requestGps: false, showLoading: false));")
 map_source = map_source.replace("    _tripSub?.cancel();\n    super.dispose();", "    _tripSub?.cancel();\n    _controller.dispose();\n    super.dispose();")
+map_source = map_source.replace("              initialZoom: 13,\n            ),", "              initialZoom: 13,\n              showCurrentLocationButton: false,\n            ),")
 old_load = """  Future<void> _load() async {
     final position = await LocationService.getCurrentPosition();
     final origin = position != null
