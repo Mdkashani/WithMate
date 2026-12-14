@@ -277,26 +277,23 @@ jobs:
           pattern = re.compile(r'(?m)^([ \\t]*compileSdk(?:Version)?[ \\t]*(?:=[ \\t]*)?)([0-9]+)([ \\t]*)$')
 
           for p in paths:
-              s = open(p, encoding='utf-8').read()
-              def upgrade(match):
-                  global patched
-                  nonlocal_placeholder = None
-                  value = int(match.group(2))
-                  if value < minimum_sdk:
-                      patched += 1
-                      return match.group(1) + str(minimum_sdk) + match.group(3)
-                  return match.group(0)
-
-              matches = list(pattern.finditer(s))
+              source = open(p, encoding='utf-8').read()
+              matches = list(pattern.finditer(source))
               if not matches:
                   print('No numeric compileSdk declaration found in:', p)
                   continue
+
               declarations += len(matches)
-              updated = pattern.sub(upgrade, s)
-              if updated != s:
+              patched += sum(1 for match in matches if int(match.group(2)) < minimum_sdk)
+              updated = pattern.sub(
+                  lambda match: match.group(1) + str(max(minimum_sdk, int(match.group(2)))) + match.group(3),
+                  source,
+              )
+              if updated != source:
                   open(p, 'w', encoding='utf-8').write(updated)
-              for m in pattern.finditer(updated):
-                  print('Verified:', p, 'compileSdk', m.group(2))
+
+              for match in pattern.finditer(updated):
+                  print('Verified:', p, 'compileSdk', match.group(2))
 
           if declarations == 0:
               raise SystemExit('No numeric compileSdk declaration found in geocoding_android Gradle files')
