@@ -208,3 +208,208 @@ edit(
 )
 
 print('WithMate notification routing and onboarding reminder fixes applied.')
+
+
+# Do not invent Tehran as the rider's current weather or geocoding location.
+# GPS, an explicit city, or a valid last-known coordinate must exist.
+edit(
+    'lib/services/location_service.dart',
+    """  static Future<GeoPoint> getBestKnownCoordinates() async {
+    final position = await getCurrentPosition();
+    if (position != null) return GeoPoint(position.latitude, position.longitude);
+
+    final manual = AppSettingsService.manualCityCoords();
+    if (manual != null) return manual;
+
+    final lastKnown = AppSettingsService.lastKnownLocation();
+    if (lastKnown != null) return lastKnown;
+
+    return const GeoPoint(35.6892, 51.3890); // Tehran
+  }""",
+    """  static Future<GeoPoint?> getBestKnownCoordinates() async {
+    final position = await getCurrentPosition();
+    if (position != null) return GeoPoint(position.latitude, position.longitude);
+
+    return AppSettingsService.manualCityCoords() ??
+        AppSettingsService.lastKnownLocation();
+  }""",
+    'remove hard-coded Tehran as a false location',
+)
+edit(
+    'lib/services/weather_service.dart',
+    """    final coords = await LocationService.getBestKnownCoordinates();
+    return _repository.getWeather(latitude: coords.latitude, longitude: coords.longitude);""",
+    """    final coords = await LocationService.getBestKnownCoordinates();
+    if (coords == null) {
+      return const WeatherResult(
+        snapshot: null,
+        fromCache: false,
+        error: 'Location unavailable; enable GPS or choose a city.',
+      );
+    }
+    return _repository.getWeather(latitude: coords.latitude, longitude: coords.longitude);""",
+    'show unavailable weather instead of wrong-city forecast',
+)
+edit(
+    'lib/main.dart',
+    """  // Bias point for the search call when this background isolate has no GPS
+  // fix of its own (Tehran, purely as a geographic anchor). Swap for a real
+  // last-known position if you start persisting one from the main isolate's
+  // LocationService.
+  const fallbackLat = 35.6892, fallbackLng = 51.3890;
+
+  try {
+    final originResults = await NeshanService.search(originText, centerLat: fallbackLat, centerLng: fallbackLng);
+    final destResults = await NeshanService.search(destinationText, centerLat: fallbackLat, centerLng: fallbackLng);""",
+    """  // Use only an explicitly selected city or a validated last-known point.
+  // Without a location, do not bias both geocoding requests toward Tehran.
+  final center = AppSettingsService.manualCityCoords() ??
+      AppSettingsService.lastKnownLocation();
+  if (center == null) return {};
+
+  try {
+    final originResults = await NeshanService.search(originText, centerLat: center.latitude, centerLng: center.longitude);
+    final destResults = await NeshanService.search(destinationText, centerLat: center.latitude, centerLng: center.longitude);""",
+    'use rider location for route geocoding',
+)
+
+# Persist the complete forecast, not only current conditions, so the last
+# hourly/daily forecast remains available when the rider is offline.
+edit(
+    'lib/models/weather_models.dart',
+    """  Map<String, dynamic> toCacheJson() => {
+        'latitude': latitude,
+        'longitude': longitude,
+        'current': current.toJson(),
+        'fetchedAt': fetchedAt.toIso8601String(),
+        // Hourly/daily arrays are intentionally left out of the cache
+        // payload to keep it small - current conditions are what stays
+        // useful after a short offline gap; re-fetch for a stale forecast.
+      };
+
+  factory WeatherSnapshot.fromCacheJson(Map<String, dynamic> j) => WeatherSnapshot(
+        latitude: (j['latitude'] as num).toDouble(),
+        longitude: (j['longitude'] as num).toDouble(),
+        current: CurrentWeather.fromJson(j['current'] as Map<String, dynamic>),
+        hourly: const [],
+        daily: const [],
+        fetchedAt: DateTime.parse(j['fetchedAt'] as String),
+      );""",
+    """  Map<String, dynamic> toCacheJson() => {
+        'latitude': latitude,
+        'longitude': longitude,
+        'current': current.toJson(),
+        'hourly': hourly.map((h) => {
+          'time': h.time.toIso8601String(),
+          'temperature': h.temperature,
+          'precipitationProbability': h.precipitationProbability,
+          'windSpeed': h.windSpeed,
+          'weatherCode': h.weatherCode,
+        }).toList(),
+        'daily': daily.map((d) => {
+          'date': d.date.toIso8601String(),
+          'tempMax': d.tempMax,
+          'tempMin': d.tempMin,
+          'apparentTempMax': d.apparentTempMax,
+          'precipitationProbabilityMax': d.precipitationProbabilityMax,
+          'rainSum': d.rainSum,
+          'snowfallSum': d.snowfallSum,
+          'windSpeedMax': d.windSpeedMax,
+          'windGustsMax': d.windGustsMax,
+          'sunrise': d.sunrise?.toIso8601String(),
+          'sunset': d.sunset?.toIso8601String(),
+          'uvIndexMax': d.uvIndexMax,
+          'weatherCode': d.weatherCode,
+        }).toList(),
+        'fetchedAt': fetchedAt.toIso8601String(),
+      };
+
+  factory WeatherSnapshot.fromCacheJson(Map<String, dynamic> j) {
+    final hourly = ((j['hourly'] as List?) ?? const []).map((raw) {
+      final h = Map<String, dynamic>.from(raw as Map);
+      return HourlyWeatherPoint(
+        time: DateTime.parse(h['time'] as String),
+        temperature: (h['temperature'] as num).toDouble(),
+        precipitationProbability: (h['precipitationProbability'] as num).toDouble(),
+        windSpeed: (h['windSpeed'] as num).toDouble(),
+        weatherCode: (h['weatherCode'] as num).toInt(),
+      );
+    }).toList();
+    final daily = ((j['daily'] as List?) ?? const []).map((raw) {
+      final d = Map<String, dynamic>.from(raw as Map);
+      return DailyWeatherPoint(
+        date: DateTime.parse(d['date'] as String),
+        tempMax: (d['tempMax'] as num).toDouble(),
+        tempMin: (d['tempMin'] as num).toDouble(),
+        apparentTempMax: (d['apparentTempMax'] as num).toDouble(),
+        precipitationProbabilityMax: (d['precipitationProbabilityMax'] as num).toDouble(),
+        rainSum: (d['rainSum'] as num).toDouble(),
+        snowfallSum: (d['snowfallSum'] as num).toDouble(),
+        windSpeedMax: (d['windSpeedMax'] as num).toDouble(),
+        windGustsMax: (d['windGustsMax'] as num).toDouble(),
+        sunrise: d['sunrise'] == null ? null : DateTime.tryParse(d['sunrise'] as String),
+        sunset: d['sunset'] == null ? null : DateTime.tryParse(d['sunset'] as String),
+        uvIndexMax: (d['uvIndexMax'] as num?)?.toDouble(),
+        weatherCode: (d['weatherCode'] as num).toInt(),
+      );
+    }).toList();
+    return WeatherSnapshot(
+      latitude: (j['latitude'] as num).toDouble(),
+      longitude: (j['longitude'] as num).toDouble(),
+      current: CurrentWeather.fromJson(j['current'] as Map<String, dynamic>),
+      hourly: hourly,
+      daily: daily,
+      fetchedAt: DateTime.parse(j['fetchedAt'] as String),
+    );
+  }""",
+    'cache and restore hourly and daily forecasts',
+)
+
+edit(
+    'lib/services/weather_repository.dart',
+    """  Future<WeatherResult> getWeather({required double latitude, required double longitude}) async {
+    final key = _keyFor(latitude, longitude);
+
+    try {
+      final snapshot = await _provider.fetch(latitude: latitude, longitude: longitude);
+      await _box.put(key, jsonEncode(snapshot.toCacheJson()));
+      return WeatherResult(snapshot: snapshot, fromCache: false, error: null);
+    } catch (e) {
+      final cachedRaw = _box.get(key) as String?;
+      if (cachedRaw != null) {
+        final cached = WeatherSnapshot.fromCacheJson(jsonDecode(cachedRaw) as Map<String, dynamic>);
+        return WeatherResult(snapshot: cached, fromCache: true, error: e.toString());
+      }
+      return WeatherResult(snapshot: null, fromCache: false, error: e.toString());
+    }
+  }""",
+    """  Future<WeatherResult> getWeather({required double latitude, required double longitude}) async {
+    final key = _keyFor(latitude, longitude);
+    WeatherSnapshot? cached;
+    final cachedRaw = _box.get(key) as String?;
+    if (cachedRaw != null) {
+      try {
+        cached = WeatherSnapshot.fromCacheJson(jsonDecode(cachedRaw) as Map<String, dynamic>);
+      } catch (_) {
+        await _box.delete(key);
+      }
+    }
+
+    if (cached != null && isFresh(cached)) {
+      return WeatherResult(snapshot: cached, fromCache: true, error: null);
+    }
+
+    try {
+      final snapshot = await _provider.fetch(latitude: latitude, longitude: longitude);
+      await _box.put(key, jsonEncode(snapshot.toCacheJson()));
+      return WeatherResult(snapshot: snapshot, fromCache: false, error: null);
+    } catch (e) {
+      if (cached != null) {
+        return WeatherResult(snapshot: cached, fromCache: true, error: e.toString());
+      }
+      return WeatherResult(snapshot: null, fromCache: false, error: e.toString());
+    }
+  }""",
+    'reuse fresh cache and preserve stale forecast offline',
+)
+print('WithMate location and weather-cache audit fixes applied.')
