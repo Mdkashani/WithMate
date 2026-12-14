@@ -23,7 +23,15 @@ class OverlayService {
   static bool _opening = false;
   static bool _shiftEligible = false;
   static bool _permissionGranted = false;
+  static double _hourlyGoal = 0;
   static int _generation = 0;
+
+  static void setHourlyGoal(double value) {
+    _hourlyGoal = value.isFinite && value > 0 ? value : 0;
+    if (_showing) {
+      FlutterOverlayWindow.shareData({'type': 'hourlyGoal', 'value': _hourlyGoal});
+    }
+  }
   static AppLifecycleState _lifecycle = AppLifecycleState.resumed;
 
   @visibleForTesting
@@ -94,6 +102,7 @@ class OverlayService {
         'type': 'aiInsights', 'isActive': insights.isActive,
         'bestHour': insights.bestHour, 'bestArea': insights.bestArea,
       });
+      await FlutterOverlayWindow.shareData({'type': 'hourlyGoal', 'value': _hourlyGoal});
     } catch (_) { _opening = false; _showing = false; }
   }
 
@@ -508,6 +517,21 @@ edit("lib/utils/app_strings.dart",
 edit("lib/main.dart", "import 'services/notification_service.dart';",
   "import 'services/notification_service.dart';\nimport 'services/overlay_service.dart';", "overlay service import")
 
+edit("lib/main.dart",
+  """  final profile = Hive.box<UserProfile>(HiveBoxes.userProfile).get('profile');
+  if (profile != null) {""",
+  """  final profile = Hive.box<UserProfile>(HiveBoxes.userProfile).get('profile');
+  final overrideHourlyGoal = AppSettingsService.todayOverrideHourlyGoal();
+  final workHoursForOverlay = profile == null ? 0 : (profile.workEndHour - profile.workStartHour).abs();
+  final initialOverlayHourlyGoal = overrideHourlyGoal ?? (profile == null || workHoursForOverlay == 0
+      ? 0.0
+      : RankingService.hourlyGoal(dailyGoal: profile.incomeGoalAmount, workHours: workHoursForOverlay.toDouble()));
+  OverlayService.setHourlyGoal(initialOverlayHourlyGoal);
+  if (profile != null) {""",
+  "seed the overlay with the rider's actual hourly target")
+
+
+
 old_app = """class WithMateApp extends StatelessWidget {
   const WithMateApp({super.key});
   @override
@@ -603,6 +627,18 @@ class _WithMateAppState extends State<WithMateApp> with WidgetsBindingObserver {
 }
 """
 edit("lib/main.dart", old_app, new_app, "lifecycle observer and shift restore")
+
+edit("lib/services/isolate_bridge_service.dart",
+  "import 'package:flutter/services.dart';",
+  "import 'package:flutter/services.dart';\nimport 'overlay_service.dart';",
+  "share hourly goal with overlay")
+edit("lib/services/isolate_bridge_service.dart",
+  """  static Future<void> notifyHourlyGoalChanged(double hourlyGoal) async {
+    try {""",
+  """  static Future<void> notifyHourlyGoalChanged(double hourlyGoal) async {
+    OverlayService.setHourlyGoal(hourlyGoal);
+    try {""",
+  "keep overlay profitability target current")
 
 edit("lib/models/user_goal.dart",
   "  double get progressRatio => targetAmount <= 0 ? 0 : (currentAmount / targetAmount).clamp(0, 1);\n  bool get isComplete => currentAmount >= targetAmount;\n",
