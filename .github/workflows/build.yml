@@ -74,6 +74,7 @@ jobs:
           sed -i -E 's/^(\s*flutter_overlay_window:).*/\1 1.0.2/' pubspec.yaml
           sed -i -E 's/^(\s*geolocator:).*/\1 ^14.2.0/' pubspec.yaml
           sed -i -E 's/^(\s*neshan_maps_flutter:).*/\1 ^1.1.0/' pubspec.yaml
+          sed -i -E 's/^(\s*latlong2:).*/\1 ^0.10.1/' pubspec.yaml
           # Keep dependency resolution deterministic; never silently upgrade unrelated packages.
           flutter pub get
           echo "---- resolved dependencies in pubspec.yaml ----"
