@@ -220,7 +220,7 @@ edit("lib/models/user_goal.dart",
     return value > 0 ? value : 0;
   }
 
-  static DateTime _dateOnly(DateTime value) => DateTime(value.year, value.month, value.day);
+  static DateTime _dateOnly(DateTime value) => DateTime.utc(value.year, value.month, value.day);
 
   /// Counts today and the deadline day as available saving days.
   int daysRemainingInclusiveAt(DateTime now) {
@@ -234,7 +234,7 @@ edit("lib/models/user_goal.dart",
   double dailyRequiredAmountAt(DateTime now) {
     if (isComplete || isOverdueAt(now)) return 0;
     final days = daysRemainingInclusiveAt(now);
-    return days == 0 ? 0 : remainingAmount / days;
+    return days == 0 ? 0 : (remainingAmount / days).ceilToDouble();
   }
 
   double get dailyRequiredAmount => dailyRequiredAmountAt(DateTime.now());
@@ -479,6 +479,11 @@ void main() {
         currentAmount: 25000, deadline: DateTime(2026, 12, 14));
       expect(goal.daysRemainingInclusiveAt(DateTime(2026, 12, 14)), 1);
       expect(goal.dailyRequiredAmountAt(DateTime(2026, 12, 14)), 75000);
+    });
+    test('rounds up fractional daily savings to guarantee the target', () {
+      final goal = UserGoal(id: 'g5', title: 'گرد کردن', targetAmount: 100000,
+        currentAmount: 0, deadline: DateTime(2026, 12, 16));
+      expect(goal.dailyRequiredAmountAt(DateTime(2026, 12, 14)), 33334);
     });
     test('completed and overdue goals require no daily savings', () {
       final complete = UserGoal(id: 'g3', title: 'تکمیل', targetAmount: 100000,
