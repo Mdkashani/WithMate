@@ -273,6 +273,7 @@ edit("lib/screens/financial_goals_screen.dart",
 # Restore Neshan markers with its current "position" API and provide explicit GPS recentering.
 map_file = root / "lib/screens/map_screen.dart"
 map_source = map_file.read_text(encoding="utf-8")
+map_source = map_source.replace("`latLng:`", "`position:`")
 map_source = map_source.replace("NeshanMarker(id: 'origin', latLng: _origin!)", "NeshanMarker(id: 'origin', position: _origin!, title: 'موقعیت من', color: AppColors.primaryTeal)")
 map_source = map_source.replace("NeshanMarker(id: 'destination', latLng: _destination!)", "NeshanMarker(id: 'destination', position: _destination!, title: 'مقصد سفارش', color: AppColors.accentOrange)")
 map_source = map_source.replace("  bool _usingRealDestination = false;\n", "  bool _usingRealDestination = false;\n  bool _originIsLive = false;\n  bool _refreshingLocation = false;\n")
