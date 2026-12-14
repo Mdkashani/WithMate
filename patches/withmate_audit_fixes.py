@@ -146,17 +146,11 @@ edit(
     "              navigatorKey: navigatorKey,\n              routes: buildWithMateRoutes(),\n              title: 'WithMate',",
     'register named notification destinations',
 )
-edit(
-    'lib/main.dart',
-    "    WidgetsBinding.instance.addPostFrameCallback((_) {\n      OverlayService.restoreForCurrentShift(",
-    "    WidgetsBinding.instance.addPostFrameCallback((_) {\n      NotificationService.instance.navigatePendingNotification();\n      OverlayService.restoreForCurrentShift(",
-    'deliver cold-start notification after Navigator mounts',
-)
 
 edit(
     'lib/services/notification_service.dart',
     '  bool _initialized = false;',
-    '  bool _initialized = false;\n  String? _pendingRoute;',
+    '  bool _initialized = false;\n  String? _pendingRoute;\n  bool _splashComplete = false;',
     'retain notification route until Navigator is ready',
 )
 edit(
@@ -176,22 +170,49 @@ edit(
     final route = response.payload;
     if (route == null) return;
     final navigator = navigatorKey.currentState;
-    if (navigator == null) {
+    if (!_splashComplete || navigator == null) {
       _pendingRoute = route;
       return;
     }
     navigator.pushNamed(route);
   }
 
-  void navigatePendingNotification() {
+  bool navigatePendingNotification({bool replaceCurrent = false}) {
     final route = _pendingRoute;
-    if (route == null) return;
+    if (route == null) return false;
     final navigator = navigatorKey.currentState;
-    if (navigator == null) return;
+    if (navigator == null) return false;
     _pendingRoute = null;
-    navigator.pushNamed(route);
-  }""",
+    _splashComplete = true;
+    if (replaceCurrent) {
+      navigator.pushReplacementNamed(route);
+    } else {
+      navigator.pushNamed(route);
+    }
+    return true;
+  }
+
+  void markSplashComplete() => _splashComplete = true;""",
     'queue notification navigation until app is ready',
+)
+
+edit(
+    'lib/screens/splash_screen.dart',
+    "import '../services/app_settings_service.dart';",
+    "import '../services/app_settings_service.dart';\nimport '../services/notification_service.dart';",
+    'import notification navigation for splash completion',
+)
+edit(
+    'lib/screens/splash_screen.dart',
+    """    if (!mounted) return;
+
+    final box = Hive.box<UserProfile>(HiveBoxes.userProfile);""",
+    """    if (!mounted) return;
+    if (NotificationService.instance.navigatePendingNotification(replaceCurrent: true)) return;
+    NotificationService.instance.markSplashComplete();
+
+    final box = Hive.box<UserProfile>(HiveBoxes.userProfile);""",
+    'honor notification route after splash instead of overwriting it',
 )
 
 edit(
