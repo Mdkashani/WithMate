@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:withmate/services/app_settings_service.dart';
+import 'package:withmate/services/location_service.dart';
 import 'package:withmate/utils/constants.dart';
 
 void main() {
@@ -40,6 +41,11 @@ void main() {
     test('invalid last-known coordinates are rejected', () async {
       await AppSettingsService.setLastKnownLocation(91, 181);
       expect(AppSettingsService.lastKnownLocation(), isNull);
+    });
+
+    test('no location does not silently fall back to Tehran', () async {
+      await AppSettingsService.setManualCity('', 0, 0);
+      expect(await LocationService.getBestKnownCoordinates(), isNull);
     });
   });
 }
