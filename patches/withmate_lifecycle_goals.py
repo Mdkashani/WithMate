@@ -482,6 +482,13 @@ void main() {
 """
 (root / "test/overlay_panel_mode_test.dart").write_text(mode_test, encoding="utf-8")
 
+edit("lib/utils/app_strings.dart",
+  "  String get overlayWaitingForRequest => _t('منتظر سفارشیم...', 'Waiting for a request...');",
+  """  String get overlayWaitingForRequest => _t('منتظر سفارشیم...', 'Waiting for a request...');
+  String get overlayWaitingForRoute => _t('اطلاعات مسیر کامل نیست', 'Route data is incomplete');""",
+  "overlay incomplete-route label")
+
+
 
 edit("lib/main.dart", "import 'services/notification_service.dart';",
   "import 'services/notification_service.dart';\nimport 'services/overlay_service.dart';", "overlay service import")
