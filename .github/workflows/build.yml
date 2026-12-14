@@ -50,6 +50,10 @@ jobs:
         run: |
           python3 patches/withmate_lifecycle_goals.py "$PROJECT_DIR"
 
+      - name: Apply location and trip-persistence quality fixes
+        run: |
+          python3 patches/withmate_quality_fixes.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -68,6 +72,7 @@ jobs:
         run: |
           # flutter_overlay_window ^0.4.6 does not exist on pub.dev -> stay on the 0.4.x line
           sed -i -E 's/^(\s*flutter_overlay_window:).*/\1 1.0.2/' pubspec.yaml
+          sed -i -E 's/^(\\s*geolocator:).*/\\1 ^14.2.0/' pubspec.yaml
           # Keep dependency resolution deterministic; never silently upgrade unrelated packages.
           flutter pub get
           echo "---- resolved dependencies in pubspec.yaml ----"
