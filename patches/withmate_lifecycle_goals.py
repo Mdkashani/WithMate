@@ -345,7 +345,7 @@ class _FloatingWithMateLogo extends StatelessWidget {
           const Text('W', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900, height: 1)),
           Positioned(right: 12, bottom: 12, child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFFFFC107), shape: BoxShape.circle))),
           if (busy) const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-          if (hasOffer && !busy) Positioned(right: 3, top: 3, child: Container(width: 10, height: 10, decoration: const BoxDecoration(color: Color(0xFF20C6C1), shape: BoxShape.circle, border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 1.5)))),
+          if (hasOffer && !busy) Positioned(right: 3, top: 3, child: Container(width: 10, height: 10, decoration: const BoxDecoration(color: Color(0xFF20C6C1), shape: BoxShape.circle, border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 1.5))))),
         ]),
       ),
     ),
