@@ -240,6 +240,14 @@ edit("lib/models/user_goal.dart",
   double get dailyRequiredAmount => dailyRequiredAmountAt(DateTime.now());
 """, "daily savings calculations")
 
+edit("lib/utils/app_strings.dart",
+  "  String get deadlinePassed => _t('مهلت گذشته', 'Deadline passed');",
+  """  String get deadlinePassed => _t('مهلت گذشته', 'Deadline passed');
+  String get dailySavingsRequired => _t('پس‌انداز روزانهٔ موردنیاز', 'Daily savings needed');
+  String get remainingAmount => _t('مبلغ باقی‌مانده', 'Remaining amount');
+  String get goalCompleted => _t('هدف تکمیل شده', 'Goal completed');""",
+  "goal labels")
+
 edit("lib/screens/financial_goals_screen.dart",
   "                final daysLeft = goal.deadline.difference(DateTime.now()).inDays;",
   """                final now = DateTime.now();
@@ -249,7 +257,7 @@ edit("lib/screens/financial_goals_screen.dart",
 
 old_status = """                            daysLeft >= 0 ? '$daysLeft """ + chr(36) + """{strings.daysLeft}' : strings.deadlinePassed,
                             style: TextStyle(color: daysLeft >= 0 ? onSurface.withOpacity(0.4) : AppColors.errorRed, fontSize: 12),"""
-new_status = """                            goal.isComplete ? 'هدف تکمیل شده' : isOverdue ? strings.deadlinePassed : daysLeft.toString() + ' ' + strings.daysLeft,
+new_status = """                            goal.isComplete ? strings.goalCompleted : isOverdue ? strings.deadlinePassed : daysLeft.toString() + ' ' + strings.daysLeft,
                             style: TextStyle(color: goal.isComplete ? AppColors.successGreen : isOverdue ? AppColors.errorRed : onSurface.withOpacity(0.4), fontSize: 12),"""
 edit("lib/screens/financial_goals_screen.dart", old_status, new_status, "goal status")
 
@@ -258,13 +266,11 @@ edit("lib/screens/financial_goals_screen.dart",
                         const SizedBox(height: AppSpacing.sm),
                         SizedBox(""",
   """                      const SizedBox(height: AppSpacing.sm),
-                      if (goal.isComplete)
-                        const Text('هدف تکمیل شده', style: TextStyle(color: AppColors.successGreen, fontWeight: FontWeight.w600))
-                      else if (isOverdue)
-                        Text('مهلت گذشته — مبلغ باقی‌مانده: ' + goal.remainingAmount.toInt().toString() + ' ' + strings.toman,
+                      if (!goal.isComplete && isOverdue)
+                        Text(strings.deadlinePassed + ' — ' + strings.remainingAmount + ': ' + goal.remainingAmount.toInt().toString() + ' ' + strings.toman,
                           style: const TextStyle(color: AppColors.errorRed, fontWeight: FontWeight.w600))
-                      else
-                        Text('پس‌انداز روزانهٔ موردنیاز: ' + dailyRequired.toInt().toString() + ' ' + strings.toman,
+                      else if (!goal.isComplete)
+                        Text(strings.dailySavingsRequired + ': ' + dailyRequired.toInt().toString() + ' ' + strings.toman,
                           style: TextStyle(color: AppColors.primaryTeal, fontWeight: FontWeight.w600)),
                       if (!goal.isComplete) ...[
                         const SizedBox(height: AppSpacing.sm),
