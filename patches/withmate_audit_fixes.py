@@ -434,3 +434,66 @@ edit(
     'reuse fresh cache and preserve stale forecast offline',
 )
 print('WithMate location and weather-cache audit fixes applied.')
+
+
+# Financial goals need an inclusive calendar-day savings target. Duration.inDays
+# against a midnight deadline is time-of-day dependent and can be off by one.
+edit(
+    'lib/models/user_goal.dart',
+    '  bool get isComplete => currentAmount >= targetAmount;',
+    """  bool get isComplete => currentAmount >= targetAmount;
+
+  static DateTime _calendarDate(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  bool isOverdueAt(DateTime now) =>
+      !isComplete && _calendarDate(deadline).isBefore(_calendarDate(now));
+
+  double dailyRequiredAmountAt(DateTime now) {
+    if (isComplete || isOverdueAt(now)) return 0;
+    final remaining = (targetAmount - currentAmount).clamp(0, targetAmount);
+    final daysInclusive = _calendarDate(deadline)
+            .difference(_calendarDate(now))
+            .inDays +
+        1;
+    if (daysInclusive <= 0) return 0;
+    return remaining / daysInclusive;
+  }""",
+    'calculate inclusive daily savings requirement',
+)
+edit(
+    'lib/utils/app_strings.dart',
+    "  String get daysLeft => _t('روز مونده', 'days left');\n  String get deadlinePassed => _t('مهلت گذشته', 'Deadline passed');",
+    "  String get daysLeft => _t('روز مونده', 'days left');\n  String get deadlinePassed => _t('مهلت گذشته', 'Deadline passed');\n  String get dailyRequiredSavings => _t('پس‌انداز لازم در روز', 'Daily amount needed');\n  String get goalCompleted => _t('هدف تکمیل شد', 'Goal completed');",
+    'add daily savings and completed-goal labels',
+)
+edit(
+    'lib/screens/financial_goals_screen.dart',
+    '                final daysLeft = goal.deadline.difference(DateTime.now()).inDays;',
+    '                final now = DateTime.now();\n                final today = DateTime(now.year, now.month, now.day);\n                final deadlineDay = DateTime(goal.deadline.year, goal.deadline.month, goal.deadline.day);\n                final daysLeft = deadlineDay.difference(today).inDays;',
+    'compare deadlines by calendar date, not elapsed hours',
+)
+edit(
+    'lib/screens/financial_goals_screen.dart',
+    """                            daysLeft >= 0 ? '$daysLeft \${strings.daysLeft}' : strings.deadlinePassed,
+                            style: TextStyle(color: daysLeft >= 0 ? onSurface.withOpacity(0.4) : AppColors.errorRed, fontSize: 12),""",
+    """                            goal.isComplete ? strings.goalCompleted : daysLeft >= 0 ? '$daysLeft \${strings.daysLeft}' : strings.deadlinePassed,
+                            style: TextStyle(color: goal.isComplete ? AppColors.successGreen : daysLeft >= 0 ? onSurface.withOpacity(0.4) : AppColors.errorRed, fontSize: 12),""",
+    'show completed state separately from overdue',
+)
+edit(
+    'lib/screens/financial_goals_screen.dart',
+    """                      if (!goal.isComplete) ...[
+                        const SizedBox(height: AppSpacing.sm),""",
+    """                      if (!goal.isComplete && daysLeft >= 0) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          '\${strings.dailyRequiredSavings}: \${goal.dailyRequiredAmountAt(now).toInt()} \${strings.toman}',
+                          style: TextStyle(color: onSurface.withOpacity(0.65), fontSize: 12),
+                        ),
+                      ],
+                      if (!goal.isComplete) ...[
+                        const SizedBox(height: AppSpacing.sm),""",
+    'display daily savings target while deadline is active',
+)
+print('WithMate financial-goal savings calculation applied.')

@@ -10,6 +10,10 @@ on:
   push:
   workflow_dispatch:
 
+concurrency:
+  group: withmate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -408,6 +412,27 @@ jobs:
           sed -n '1,180p' android/settings.gradle* 2>/dev/null || true
           sed -n '1,180p' android/build.gradle* 2>/dev/null || true
           sed -n '1,80p' android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Ensure Android NDK is available
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -e
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          NDK_VERSION="28.2.13676358"
+          if [ ! -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ]; then
+            for attempt in 1 2 3; do
+              echo "Installing Android NDK $NDK_VERSION (attempt $attempt/3)"
+              rm -rf "$ANDROID_HOME/ndk/$NDK_VERSION"
+              if "$SDKMANAGER" --install "ndk;$NDK_VERSION" --sdk_root="$ANDROID_HOME"; then
+                break
+              fi
+              sleep 10
+            done
+          fi
+          test -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" || {
+            echo "::error::Android NDK $NDK_VERSION could not be installed after 3 attempts"
+            exit 1
+          }
 
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
