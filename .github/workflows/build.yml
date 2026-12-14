@@ -440,7 +440,14 @@ jobs:
             echo "---- Resumed activity ----"
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | grep "com.withmate.app" || true
             echo "---- Crash evidence ----"
-            if grep -E -A 35 -B 8 "FATAL EXCEPTION|Process: com.withmate.app|Fatal signal" /tmp/withmate-logcat.txt; then echo "::error::WithMate crashed during emulator launch"; exit 1; fi
+            # Scope crash detection to WithMate only; unrelated emulator services (e.g. Bluetooth)
+            # can emit Fatal signal records and must not fail this app smoke test.
+            if grep -E -A 35 "FATAL EXCEPTION" /tmp/withmate-logcat.txt | grep -q "Process: com.withmate.app" \
+              || grep -E "Fatal signal.*[(]com[.]withmate[.]app[)]" /tmp/withmate-logcat.txt; then
+              echo "::error::WithMate process crashed during emulator launch"
+              grep -E -A 35 -B 8 "FATAL EXCEPTION|Process: com.withmate.app|Fatal signal.*[(]com[.]withmate[.]app[)]" /tmp/withmate-logcat.txt || true
+              exit 1
+            fi
             if ! adb shell pidof com.withmate.app >/dev/null; then echo "::error::WithMate process is not alive after launch"; grep -iE -A 8 -B 4 "withmate|flutter|exception|error" /tmp/withmate-logcat.txt | tail -250 || true; exit 1; fi
             echo "WithMate process remained alive after 25 seconds."
 
