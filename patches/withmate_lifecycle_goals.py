@@ -248,7 +248,7 @@ edit("lib/screens/financial_goals_screen.dart",
                 final isOverdue = goal.isOverdueAt(now);
                 final dailyRequired = goal.dailyRequiredAmountAt(now);""", "inclusive deadline")
 
-old_status = """                            daysLeft >= 0 ? '$daysLeft ${strings.daysLeft}' : strings.deadlinePassed,
+old_status = """                            daysLeft >= 0 ? '$daysLeft """ + chr(36) + """{strings.daysLeft}' : strings.deadlinePassed,
                             style: TextStyle(color: daysLeft >= 0 ? onSurface.withOpacity(0.4) : AppColors.errorRed, fontSize: 12),"""
 new_status = """                            goal.isComplete ? 'هدف تکمیل شده' : isOverdue ? strings.deadlinePassed : daysLeft.toString() + ' ' + strings.daysLeft,
                             style: TextStyle(color: goal.isComplete ? AppColors.successGreen : isOverdue ? AppColors.errorRed : onSurface.withOpacity(0.4), fontSize: 12),"""
