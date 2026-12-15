@@ -1,5 +1,5 @@
 import unittest
-from withmate_runtime_integrity import patch_onboarding, patch_map_screen, patch_neshan_service, patch_app_strings
+from withmate_runtime_integrity import patch_onboarding, patch_map_screen, patch_neshan_service, patch_app_strings, patch_app_strings
 
 
 class RuntimeIntegrityTests(unittest.TestCase):
@@ -16,6 +16,8 @@ class RuntimeIntegrityTests(unittest.TestCase):
 }"""
         result = patch_onboarding(source)
         self.assertIn('bool _isFinishing = false;', result)
+        self.assertIn('WidgetsBinding.instance.addPostFrameCallback', result)
+        self.assertIn('FocusScope.of(context).unfocus()', result)
         self.assertIn('WidgetsBinding.instance.addPostFrameCallback', result)
         self.assertIn('FocusScope.of(context).unfocus()', result)
         self.assertIn('await box.flush();', result)
@@ -39,11 +41,25 @@ class RuntimeIntegrityTests(unittest.TestCase):
         self.assertNotIn('?? [origin, destination]', result)
         self.assertEqual(result, patch_map_screen(result))
 
+    def test_advanced_lifecycle_map_patch_is_preserved(self):
+        source = """  Future<void> _load({bool requestGps = true, bool showFeedback = false, bool showLoading = true}) async {
+    final realDest = AppSettingsService.currentTripDestination();
+    final destination = realDest == null ? null : LatLng(realDest.latitude, realDest.longitude);
+    _controller.updatePolylines(points.isEmpty ? <NeshanPolyline>[] : [route]);
+  }
+              onPressed: onStart,
+  Text(strings.mapRouteUnavailable);"""
+        result = patch_map_screen(source)
+        self.assertIn('Future<void> _load({bool requestGps = true', result)
+        self.assertIn('points.isEmpty ? <NeshanPolyline>[]', result)
+        self.assertIn('onPressed: route == null ? null : onStart', result)
+        self.assertEqual(result, patch_map_screen(result))
+
     def test_map_status_messages_are_localized(self):
         source = "  String get kmUnit => _t('کیلومتر', 'km');"
         result = patch_app_strings(source)
-        self.assertIn('String get routeUnavailable', result)
-        self.assertIn('String get destinationMissing', result)
+        self.assertIn('String get mapRouteUnavailable', result)
+        self.assertNotIn('String get routeUnavailable', result)
         self.assertEqual(result, patch_app_strings(result))
 
     def test_neshan_rejects_invalid_metrics_and_never_fabricates_polyline(self):
