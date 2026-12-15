@@ -1,4 +1,5 @@
 # Runtime integrity regression gate: keep onboarding and map behavior truthful.
+# Test fixture covers existing onboarding navigation callbacks.
 # .github/workflows/build.yml
 # Builds the WithMate Android APK in the cloud (no computer needed).
 # Android plugin compileSdk compatibility is patched in CI after pub get.
