@@ -183,6 +183,22 @@ edit("lib/services/trip_session_service.dart",
     "import direct offer calculator")
 
 edit("lib/services/trip_session_service.dart",
+    "  /// Rank an offer directly from the two route legs.",
+    """  /// Keep the offer available for quick-reject logging while route calls
+  /// are still running.
+  void beginDirectOffer({required String originText, required String fareText}) {
+    final fare = TripOfferCalculator.parseFare(fareText);
+    if (fare == null) return;
+    _originText = originText;
+    _fare = fare;
+    _phase = _SessionPhase.offerSeen;
+  }
+
+  /// Rank an offer directly from the two route legs.""",
+    "track active direct offer for rejection",
+)
+
+edit("lib/services/trip_session_service.dart",
     "  /// Call when the rider dismisses the current offer instead of completing",
     """  /// Rank an offer directly from the two route legs. This path does not
   /// depend on opening Neshan twice or waiting for later screen transitions.
@@ -196,14 +212,15 @@ edit("lib/services/trip_session_service.dart",
     required double deliveryDistanceKm,
   }) async {
     final fare = TripOfferCalculator.parseFare(fareText);
-    if (fare == null) return;
+    final goal = hourlyGoalProvider();
+    if (fare == null || goal <= 0 || !goal.isFinite) return;
     final assessment = TripOfferCalculator.evaluate(
       fare: fare,
       pickupMinutes: pickupMinutes,
       deliveryMinutes: deliveryMinutes,
       pickupDistanceKm: pickupDistanceKm,
       deliveryDistanceKm: deliveryDistanceKm,
-      hourlyGoal: hourlyGoalProvider(),
+      hourlyGoal: goal,
     );
     if (assessment == null) return;
 
@@ -212,7 +229,7 @@ edit("lib/services/trip_session_service.dart",
       fare: assessment.fare,
       timestamp: DateTime.now(),
       isChallenge: false,
-      area: originText,
+      area: originText + ' → ' + destinationText,
       rank: assessment.rank.key,
       hourlyEarnings: assessment.hourlyEarnings,
       totalTimeMinutes: assessment.totalMinutes,
@@ -275,6 +292,7 @@ edit("lib/main.dart",
 
 edit("lib/main.dart",
     """      case 'rejectOffer':
+        _offerGeneration++;
         TripSessionService.instance.rejectCurrentOffer(data['reason'] as String);
         break;""",
     """      case 'confirmedOffer':
@@ -299,6 +317,7 @@ if resolver_start < 0:
 resolver_end = main_source.index("\nclass WithMateApp", resolver_start)
 new_resolver = r"""String? _lastOfferFingerprint;
 DateTime? _lastOfferProcessedAt;
+int _offerGeneration = 0;
 
 /// Sends the offer to the overlay immediately, then enriches it with route
 /// data. Duplicate accessibility events for the same visible offer are
@@ -332,6 +351,11 @@ Future<void> _processOffer({
   }
   _lastOfferFingerprint = fingerprint;
   _lastOfferProcessedAt = now;
+  final generation = ++_offerGeneration;
+  TripSessionService.instance.beginDirectOffer(
+    originText: origin,
+    fareText: fare,
+  );
 
   await FlutterOverlayWindow.shareData({
     'type': 'tripFields',
@@ -353,6 +377,7 @@ Future<void> _processOffer({
     };
   }
 
+  if (generation != _offerGeneration) return;
   await FlutterOverlayWindow.shareData({
     'type': 'tripFields',
     'origin': origin,
@@ -362,6 +387,19 @@ Future<void> _processOffer({
   });
 
   if (routeInfo['routeStatus'] != 'ready') return;
+  final goal = TripSessionService.instance.hourlyGoalProvider();
+  if (goal <= 0 || !goal.isFinite) {
+    await FlutterOverlayWindow.shareData({
+      'type': 'tripFields',
+      'origin': origin,
+      'destination': destination,
+      'fare': fare,
+      ...routeInfo,
+      'routeStatus': 'partial',
+      'routeMessage': 'برای پیشنهاد قبول یا رد، ابتدا هدف درآمد ساعتی را در WithMate تنظیم کنید.',
+    });
+    return;
+  }
   final pickupMinutes = (routeInfo['pickupEtaMinutes'] as num?)?.toDouble();
   final deliveryMinutes = (routeInfo['deliveryEtaMinutes'] as num?)?.toDouble();
   final pickupKm = (routeInfo['pickupDistanceKm'] as num?)?.toDouble();
@@ -751,8 +789,8 @@ class _OrderMiniMapState extends State<_OrderMiniMap> {
           controller: _controller,
           config: NeshanMapConfig(initialCenter: center, initialZoom: 12),
           markers: [
-            NeshanMarker(id: 'offer-origin', latLng: origin),
-            NeshanMarker(id: 'offer-destination', latLng: destination),
+            NeshanMarker(id: 'offer-origin', position: origin),
+            NeshanMarker(id: 'offer-destination', position: destination),
           ],
         ),
       ),
