@@ -1,5 +1,5 @@
 import unittest
-from withmate_runtime_integrity import patch_onboarding, patch_map_screen, patch_neshan_service
+from withmate_runtime_integrity import patch_onboarding, patch_map_screen, patch_neshan_service, patch_app_strings
 
 
 class RuntimeIntegrityTests(unittest.TestCase):
@@ -16,6 +16,8 @@ class RuntimeIntegrityTests(unittest.TestCase):
 }"""
         result = patch_onboarding(source)
         self.assertIn('bool _isFinishing = false;', result)
+        self.assertIn('WidgetsBinding.instance.addPostFrameCallback', result)
+        self.assertIn('FocusScope.of(context).unfocus()', result)
         self.assertIn('await box.flush();', result)
         self.assertIn("savedProfile?.onboardingCompleted != true", result)
         self.assertIn('catch (error, stackTrace)', result)
@@ -33,8 +35,16 @@ class RuntimeIntegrityTests(unittest.TestCase):
         self.assertNotIn('origin.latitude + 0.01', result)
         self.assertIn('final destination = realDest == null', result)
         self.assertIn('if (route != null && route.polylinePoints.isNotEmpty)', result)
+        self.assertIn('try {', result)
         self.assertNotIn('?? [origin, destination]', result)
         self.assertEqual(result, patch_map_screen(result))
+
+    def test_map_status_messages_are_localized(self):
+        source = "  String get kmUnit => _t('کیلومتر', 'km');"
+        result = patch_app_strings(source)
+        self.assertIn('String get routeUnavailable', result)
+        self.assertIn('String get destinationMissing', result)
+        self.assertEqual(result, patch_app_strings(result))
 
     def test_neshan_rejects_invalid_metrics_and_never_fabricates_polyline(self):
         source = """      if (points.isEmpty) {
