@@ -183,9 +183,9 @@ edit("lib/services/trip_session_service.dart",
     "import direct offer calculator")
 
 edit("lib/services/trip_session_service.dart",
-    "  /// Call when the rider dismisses the current offer instead of completing",
+    "  static String _normalizeDigits(String input) {",
     """  /// Keep the offer available for quick-reject logging while route calls
-  /// are still running.
+  /// are still running. This does not request location or wait for Neshan.
   void beginDirectOffer({required String originText, required String fareText}) {
     final fare = TripOfferCalculator.parseFare(fareText);
     if (fare == null) return;
@@ -194,13 +194,7 @@ edit("lib/services/trip_session_service.dart",
     _phase = _SessionPhase.offerSeen;
   }
 
-  /// Call when the rider dismisses the current offer instead of completing""",
-    "track active direct offer for rejection",
-)
-
-edit("lib/services/trip_session_service.dart",
-    "  /// Call when the rider dismisses the current offer instead of completing",
-    """  /// Rank an offer directly from the two route legs. This path does not
+  /// Rank an offer directly from the two route legs. This path does not
   /// depend on opening Neshan twice or waiting for later screen transitions.
   Future<void> rankDirectOffer({
     required String originText,
@@ -240,8 +234,8 @@ edit("lib/services/trip_session_service.dart",
     _reset();
   }
 
-  /// Call when the rider dismisses the current offer instead of completing""",
-    "add direct route ranking")
+  static String _normalizeDigits(String input) {""",
+    "add direct offer state and ranking")
 
 edit("lib/services/location_service.dart",
     "  static Future<Position?> getCurrentPosition() async {",
