@@ -1,11 +1,13 @@
 import unittest
-from withmate_runtime_integrity import patch_onboarding, patch_map_screen, patch_neshan_service, patch_app_strings, patch_app_strings
+from withmate_runtime_integrity import patch_onboarding, patch_map_screen, patch_neshan_service, patch_app_strings
 
 
 class RuntimeIntegrityTests(unittest.TestCase):
     def test_onboarding_verifies_persistence_and_handles_navigation_failure(self):
         source = """class State {
   int _currentStep = 0;
+  void _goNext() { setState(() => _currentStep++); _pageController.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut); }
+  void _goBack() { setState(() => _currentStep--); _pageController.previousPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut); }
   Future<void> _finishOnboarding() async {
     final profile = UserProfile(name: 'x', onboardingCompleted: true);
     final box = Hive.box<UserProfile>(HiveBoxes.userProfile);
@@ -16,8 +18,6 @@ class RuntimeIntegrityTests(unittest.TestCase):
 }"""
         result = patch_onboarding(source)
         self.assertIn('bool _isFinishing = false;', result)
-        self.assertIn('WidgetsBinding.instance.addPostFrameCallback', result)
-        self.assertIn('FocusScope.of(context).unfocus()', result)
         self.assertIn('WidgetsBinding.instance.addPostFrameCallback', result)
         self.assertIn('FocusScope.of(context).unfocus()', result)
         self.assertIn('await box.flush();', result)
