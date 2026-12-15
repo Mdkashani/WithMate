@@ -250,39 +250,183 @@ def patch_app_strings(source: str) -> str:
 
 
 def patch_neshan_service(source: str) -> str:
-    old = '''      if (points.isEmpty) {
-        points.addAll([
-          [originLat, originLng],
-          [destLat, destLng],
-        ]);
+    source = source.replace("String type = 'car'", "String type = 'motorcycle'", 1)
+    source = source.replace(
+        "  /// Live-traffic-aware routing between two points (Neshan's v4 Direction\n  /// API). \`type\` defaults to 'car' since that's the documented example\n  /// value - check your Neshan plan/docs for a two-wheeler-specific profile\n  /// and swap it in here if one exists for your account.",
+        "  /// Live-traffic-aware routing for a delivery rider using Neshan's\n  /// motorcycle profile, rather than the car profile.",
+        1,
+    )
+    if 'static List<List<double>> decodePolyline(String encoded)' not in source:
+        anchor = '  /// Text search for places (Neshan v3 Search API)'
+        decoder = """  static List<List<double>> decodePolyline(String encoded) {
+    final points = <List<double>>[];
+    var index = 0;
+    var latitude = 0;
+    var longitude = 0;
+
+    int readDelta() {
+      var result = 0;
+      var shift = 0;
+      var byte = 0;
+      do {
+        if (index >= encoded.length) throw const FormatException('Truncated polyline');
+        byte = encoded.codeUnitAt(index++) - 63;
+        if (byte < 0 || byte > 63) throw const FormatException('Invalid polyline');
+        result |= (byte & 0x1f) << shift;
+        shift += 5;
+      } while (byte >= 0x20);
+      return (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+    }
+
+    while (index < encoded.length) {
+      latitude += readDelta();
+      longitude += readDelta();
+      points.add([latitude / 1e5, longitude / 1e5]);
+    }
+    return points;
+  }
+
+"""
+        if anchor not in source:
+            raise SystemExit('Neshan polyline decoder insertion anchor not found')
+        source = source.replace(anchor, decoder + anchor, 1)
+
+    if "final status = data['status']?.toString().toUpperCase();" in source:
+        return source
+    start = source.find('      // NOTE: field names below follow the typical Google-Directions-style')
+    end_marker = '      );\n    } catch (_) {'
+    end = source.find(end_marker, start)
+    if start < 0 or end < 0:
+        raise SystemExit('Neshan response parser anchor not found')
+    end += len('      );')
+    parser = """      final status = data['status']?.toString().toUpperCase();
+      if (status != null && status != 'OK') return null;
+      final routes = data['routes'] as List?;
+      if (routes == null || routes.isEmpty) return null;
+      final route = Map<String, dynamic>.from(routes.first as Map);
+      final legs = route['legs'] as List?;
+      if (legs == null || legs.isEmpty) return null;
+      final leg = Map<String, dynamic>.from(legs.first as Map);
+
+      double? metric(Object? raw) {
+        if (raw is num) return raw.toDouble();
+        if (raw is Map) {
+          final value = raw['value'];
+          if (value is num) return value.toDouble();
+        }
+        return null;
       }
 
-      return NeshanRoute(
-        distanceMeters: ((leg['distance'] as Map<String, dynamic>?)?['value'] as num?)?.toDouble() ?? 0,
-        durationSeconds: ((leg['duration'] as Map<String, dynamic>?)?['value'] as num?)?.toDouble() ?? 0,
-        polylinePoints: points,
-      );'''
-    new = '''      final distanceMeters =
-          ((leg['distance'] as Map<String, dynamic>?)?['value'] as num?)?.toDouble();
-      final durationSeconds =
-          ((leg['duration'] as Map<String, dynamic>?)?['value'] as num?)?.toDouble();
+      final distanceMeters = metric(leg['distance']);
+      final durationSeconds = metric(leg['duration']);
       if (distanceMeters == null || durationSeconds == null ||
           !distanceMeters.isFinite || !durationSeconds.isFinite ||
           distanceMeters <= 0 || durationSeconds <= 0) {
         return null;
       }
 
-      // Never fabricate a straight line when the provider returns no geometry.
+      final points = <List<double>>[];
+      final overview = route['overviewPolyline'] ?? route['overview_polyline'];
+      String? overviewEncoded;
+      if (overview is String) {
+        overviewEncoded = overview;
+      } else if (overview is Map) {
+        final value = overview['encodedPolyline'] ?? overview['points'];
+        if (value is String) overviewEncoded = value;
+      }
+      if (overviewEncoded != null && overviewEncoded.isNotEmpty) {
+        points.addAll(decodePolyline(overviewEncoded));
+      }
+
+      if (points.isEmpty) {
+        final steps = (leg['directionSteps'] ?? leg['steps']) as List?;
+        if (steps != null) {
+          for (final rawStep in steps) {
+            final step = Map<String, dynamic>.from(rawStep as Map);
+            final polyline = step['polyline'];
+            final encoded = step['encodedPolyline'] ??
+                (polyline is Map ? (polyline['encodedPolyline'] ?? polyline['points']) : null);
+            if (encoded is String && encoded.isNotEmpty) {
+              points.addAll(decodePolyline(encoded));
+              continue;
+            }
+            final location = step['startLocation'] ?? step['start_location'];
+            if (location is Map) {
+              final lat = location['latitude'] ?? location['lat'];
+              final lng = location['longitude'] ?? location['lng'];
+              if (lat is num && lng is num) points.add([lat.toDouble(), lng.toDouble()]);
+            }
+          }
+        }
+      }
+
       return NeshanRoute(
         distanceMeters: distanceMeters,
         durationSeconds: durationSeconds,
         polylinePoints: points,
-      );'''
+      );"""
+    source = source[:start] + parser + source[end:]
+    return source
+
+
+def patch_current_trip_clear(source: str) -> str:
+    if 'static Future<void> clearCurrentTripDestination()' not in source:
+        anchor = '  static GeoPoint? currentTripDestination() {'
+        method = """  static Future<void> clearCurrentTripDestination() async {
+    await _box.delete('currentTripDestText');
+    await _box.delete('currentTripDestLat');
+    await _box.delete('currentTripDestLng');
+    await _box.put('currentTripUpdatedAt', DateTime.now().toIso8601String());
+  }
+
+"""
+        if anchor not in source:
+            raise SystemExit('Current-trip destination clear insertion anchor not found')
+        source = source.replace(anchor, method + anchor, 1)
+    return source
+
+
+def patch_main_offer_clear(source: str) -> str:
+    old = """  TripSessionService.instance.beginDirectOffer(
+    originText: origin,
+    fareText: fare,
+  );"""
+    new = old + "\n  // Clear the previous order's pin immediately so a failed geocode cannot\n  // leave a stale destination visible on the map.\n  await AppSettingsService.clearCurrentTripDestination();"
     if new not in source:
         if old not in source:
-            raise SystemExit('Neshan route validation anchor not found')
+            if 'Future<void> _processOffer({' not in source:
+                return source
+            raise SystemExit('Direct-offer start anchor not found for destination clear')
         source = source.replace(old, new, 1)
     return source
+
+
+def patch_main_route(source: str) -> str:
+    old = """  final center = rider ?? AppSettingsService.manualCityCoords() ??
+      const GeoPoint(35.6892, 51.3890);"""
+    new = """  final center = rider ?? AppSettingsService.manualCityCoords();
+  if (center == null) {
+    return {
+      'routeStatus': 'failed',
+      'routeMessage': 'برای پیدا کردن نشانی‌ها، موقعیت مکانی یا شهر محل فعالیت را مشخص کنید.',
+    };
+  }"""
+    if new not in source:
+        if old not in source:
+            if 'final livePosition = await LocationService.getCurrentPositionIfPermitted();' not in source:
+                return source
+            raise SystemExit('Main route search-center anchor not found after trip-offer patch')
+        source = source.replace(old, new, 1)
+    source = source.replace(
+        'مسیر و زمان رسیدن به مبدأ محاسبه شد. زمان مسیر نشان فعلاً با پروفایل خودروست و باید با مسیر موتورسیکلت تطبیق داده شود.',
+        'مسیر و زمان رسیدن به مبدأ با پروفایل موتورسیکلت نشان محاسبه شد.',
+        1,
+    )
+    return source
+
+
+def patch_main(source: str) -> str:
+    return patch_main_route(patch_main_offer_clear(source))
 
 
 def apply(root: Path) -> None:
@@ -291,6 +435,8 @@ def apply(root: Path) -> None:
         'lib/screens/map_screen.dart': patch_map_screen,
         'lib/services/neshan_service.dart': patch_neshan_service,
         'lib/utils/app_strings.dart': patch_app_strings,
+        'lib/main.dart': patch_main,
+        'lib/services/app_settings_service.dart': patch_current_trip_clear,
     }
     for relative, patcher in targets.items():
         path = root / relative
