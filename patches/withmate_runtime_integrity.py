@@ -3,6 +3,7 @@
 This patch verifies onboarding persistence and removes synthetic map
 destinations/straight-line route fallbacks.
 """
+# Applied after the route and lifecycle patches; safe to run more than once.
 from pathlib import Path
 import sys
 
