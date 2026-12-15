@@ -30,7 +30,7 @@ def replace_dart_method(source: str, signature: str, replacement: str) -> str:
         elif state in ("single", "double"):
             if escaped:
                 escaped = False
-            elif ch == "\\\\":
+            elif ch == "\\":
                 escaped = True
             elif (state == "single" and ch == "'") or (state == "double" and ch == '"'):
                 state = "code"
