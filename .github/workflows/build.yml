@@ -76,6 +76,7 @@ jobs:
         run: |
           python3 patches/withmate_trip_offer_map.py "$PROJECT_DIR"
 
+      # Regression gate: onboarding persistence, route validity, and map truthfulness.
       - name: Test and apply runtime integrity fixes
         run: |
           python3 -m unittest discover -s patches -p 'test_runtime_integrity.py' -v
