@@ -72,6 +72,10 @@ jobs:
           python3 -m unittest discover -s patches -p 'test_onboarding_completion.py' -v
           python3 patches/withmate_onboarding_completion.py "$PROJECT_DIR"
 
+      - name: Apply direct offer analysis and Neshan mini-map
+        run: |
+          python3 patches/withmate_trip_offer_map.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
