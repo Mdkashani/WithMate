@@ -207,7 +207,7 @@ edit("lib/services/trip_session_service.dart",
   }) async {
     final fare = TripOfferCalculator.parseFare(fareText);
     final goal = hourlyGoalProvider();
-    if (fare == null || goal <= 0 || !goal.isFinite) return;
+    if (_phase == _SessionPhase.idle || fare == null || goal <= 0 || !goal.isFinite) return;
     final assessment = TripOfferCalculator.evaluate(
       fare: fare,
       pickupMinutes: pickupMinutes,
@@ -412,6 +412,7 @@ Future<void> _processOffer({
     return;
   }
 
+  if (generation != _offerGeneration) return;
   await TripSessionService.instance.rankDirectOffer(
     originText: origin,
     destinationText: destination,
@@ -796,6 +797,64 @@ class _OrderMiniMapState extends State<_OrderMiniMap> {
 overlay_edit("class _CheckLine extends StatelessWidget {",
     mini_map + "class _CheckLine extends StatelessWidget {",
     "insert Neshan mini-map widget")
+
+
+overlay_edit(
+    """  double? _parseNumber(String? raw) {
+    if (raw == null) return null;
+    final digitsOnly = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    if (digitsOnly.isEmpty) return null;
+    return double.tryParse(digitsOnly);
+  }""",
+    """  double? _parseNumber(String? raw) {
+    if (raw == null) return null;
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    var normalized = raw;
+    for (var i = 0; i < 10; i++) {
+      normalized = normalized.replaceAll(fa[i], '$i').replaceAll(ar[i], '$i');
+    }
+    normalized = normalized
+        .replaceAll('٬', '')
+        .replaceAll(',', '')
+        .replaceAll('،', '')
+        .replaceAll('٫', '.');
+    final digitsOnly = normalized.replaceAll(RegExp(r'[^0-9.]'), '');
+    if (digitsOnly.isEmpty || '.'.allMatches(digitsOnly).length > 1) return null;
+    return double.tryParse(digitsOnly);
+  }""",
+    "parse Persian and Arabic digits in overlay values",
+)
+
+overlay_edit(
+    """    final ratio = hasData && hasRouteEstimate ? (fare! / (hourlyGoal / 60 * etaMinutes!)) : 0.0;
+    final isGood = hasData && hasRouteEstimate && ratio >= 1.0;""",
+    """    final ratio = hasData && hasRouteEstimate ? (fare! / (hourlyGoal / 60 * etaMinutes!)) : 0.0;
+    final isGood = rank != null
+        ? (rank == TripRank.diamond || rank == TripRank.gold)
+        : hasData && hasRouteEstimate && ratio >= 1.0;""",
+    "use final buffered rank for the accept/reject recommendation",
+)
+
+overlay_edit(
+    """                  rank != null
+                      ? rank!.label(t.isFa)
+                      : (hasData ? (hasRouteEstimate ? (isGood ? t.overlayWorthIt : t.overlayNotWorthIt) : t.overlayWaitingForRoute) : t.appName),""",
+    """                  rank != null
+                      ? (isGood ? t.overlayWorthIt : t.overlayNotWorthIt)
+                      : (hasData ? (hasRouteEstimate ? (isGood ? t.overlayWorthIt : t.overlayNotWorthIt) : t.overlayWaitingForRoute) : t.appName),""",
+    "show explicit accept-or-reject wording",
+)
+overlay_edit(
+    """            Text('${t.overlayFareLabel} ${fare!.toInt()} ${t.toman}',
+                style: const TextStyle(color: Colors.white70, fontSize: 11)),""",
+    """            Text('${t.overlayFareLabel} ${fare!.toInt()} ${t.toman}',
+                style: const TextStyle(color: Colors.white70, fontSize: 11)),
+            if (rank != null)
+              Text('رتبه: ' + rank!.label(t.isFa),
+                  style: const TextStyle(color: Colors.white54, fontSize: 10)),""",
+    "show medal rank below recommendation",
+)
 
 overlay_path.write_text(overlay, encoding="utf-8")
 print("WithMate direct-offer analysis and mini-map patch applied.")
