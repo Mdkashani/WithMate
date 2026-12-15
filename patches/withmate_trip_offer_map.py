@@ -183,7 +183,7 @@ edit("lib/services/trip_session_service.dart",
     "import direct offer calculator")
 
 edit("lib/services/trip_session_service.dart",
-    "  /// Rank an offer directly from the two route legs.",
+    "  /// Call when the rider dismisses the current offer instead of completing",
     """  /// Keep the offer available for quick-reject logging while route calls
   /// are still running.
   void beginDirectOffer({required String originText, required String fareText}) {
@@ -194,7 +194,7 @@ edit("lib/services/trip_session_service.dart",
     _phase = _SessionPhase.offerSeen;
   }
 
-  /// Rank an offer directly from the two route legs.""",
+  /// Call when the rider dismisses the current offer instead of completing""",
     "track active direct offer for rejection",
 )
 
@@ -249,13 +249,13 @@ edit("lib/services/location_service.dart",
   /// Unlike ensurePermission(), this never opens a permission prompt from
   /// the background accessibility flow while another app is in foreground.
   static Future<Position?> getCurrentPositionIfPermitted() async {
-    if (!await Geolocator.isLocationServiceEnabled()) return null;
-    final permission = await Geolocator.checkPermission();
-    if (permission != LocationPermission.whileInUse &&
-        permission != LocationPermission.always) {
-      return null;
-    }
     try {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return null;
+      }
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       ).timeout(const Duration(seconds: 4));
@@ -292,7 +292,6 @@ edit("lib/main.dart",
 
 edit("lib/main.dart",
     """      case 'rejectOffer':
-        _offerGeneration++;
         TripSessionService.instance.rejectCurrentOffer(data['reason'] as String);
         break;""",
     """      case 'confirmedOffer':
@@ -304,6 +303,7 @@ edit("lib/main.dart",
         );
         break;
       case 'rejectOffer':
+        _offerGeneration++;
         TripSessionService.instance.rejectCurrentOffer(data['reason'] as String);
         break;""",
     "process the first manually confirmed offer")
