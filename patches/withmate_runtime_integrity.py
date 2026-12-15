@@ -132,7 +132,12 @@ def patch_map_screen(source: str) -> str:
     replacement = '''  Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
 
-    final position = await LocationService.getCurrentPosition();
+    Position? position;
+    try {
+      position = await LocationService.getCurrentPosition();
+    } catch (error) {
+      debugPrint('WithMate map location unavailable: $error');
+    }
     final origin = position == null
         ? null
         : LatLng(position.latitude, position.longitude);
@@ -195,11 +200,21 @@ def patch_map_screen(source: str) -> str:
             route != null
                 ? '$minutes ${strings.minutesUnit} · $km ${strings.kmUnit}'
                 : (isRealDestination
-                    ? 'مسیر از سرویس نشان دریافت نشد.'
-                    : 'هنوز مقصد معتبری برای نمایش مسیر ثبت نشده است.'),
+                    ? strings.routeUnavailable
+                    : strings.destinationMissing),
             style: TextStyle(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 15),
           ),''', 1)
     source = source.replace('''              onPressed: onStart,''', '''              onPressed: route == null ? null : onStart,''', 1)
+    return source
+
+
+def patch_app_strings(source: str) -> str:
+    if 'String get routeUnavailable =>' not in source:
+        anchor = "  String get kmUnit => _t('کیلومتر', 'km');"
+        addition = anchor + "\n  String get routeUnavailable => _t('مسیر از سرویس نشان دریافت نشد.', 'Route could not be retrieved from Neshan.');\n  String get destinationMissing => _t('هنوز مقصد معتبری برای نمایش مسیر ثبت نشده است.', 'No valid destination has been recorded yet.');"
+        if anchor not in source:
+            raise SystemExit('AppStrings map labels anchor not found')
+        source = source.replace(anchor, addition, 1)
     return source
 
 
@@ -244,6 +259,7 @@ def apply(root: Path) -> None:
         'lib/screens/onboarding_screen.dart': patch_onboarding,
         'lib/screens/map_screen.dart': patch_map_screen,
         'lib/services/neshan_service.dart': patch_neshan_service,
+        'lib/utils/app_strings.dart': patch_app_strings,
     }
     for relative, patcher in targets.items():
         path = root / relative
