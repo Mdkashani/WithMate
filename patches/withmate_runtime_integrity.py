@@ -57,10 +57,7 @@ def replace_dart_method(source: str, signature: str, replacement: str) -> str:
 
 def patch_onboarding(source: str) -> str:
     if "import '../services/notification_service.dart';" not in source:
-        anchor = "import '../services/app_settings_service.dart';"
-        if anchor not in source:
-            raise SystemExit('Onboarding notification import anchor not found')
-        source = source.replace(anchor, anchor + "\nimport '../services/notification_service.dart';", 1)
+        source = "import '../services/notification_service.dart';\n" + source
 
     next_method = """  void _goNext() {
     if (_isFinishing) return;
@@ -143,12 +140,13 @@ def patch_onboarding(source: str) -> str:
         throw StateError('Saved profile did not pass onboarding verification.');
       }
 
-      try {
-        await NotificationService.instance.scheduleDailyMorningAlarm(userName: profile.name);
-      } catch (error, stackTrace) {
+      // Start reminder scheduling without blocking the onboarding transition.
+      NotificationService.instance
+          .scheduleDailyMorningAlarm(userName: profile.name)
+          .then<void>((_) {}, onError: (Object error, StackTrace stackTrace) {
         debugPrint('WithMate reminder scheduling failed: $error');
         debugPrintStack(stackTrace: stackTrace);
-      }
+      });
 
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
