@@ -76,6 +76,11 @@ jobs:
         run: |
           python3 patches/withmate_trip_offer_map.py "$PROJECT_DIR"
 
+      - name: Test and apply runtime integrity fixes
+        run: |
+          python3 -m unittest discover -s patches -p 'test_runtime_integrity.py' -v
+          python3 patches/withmate_runtime_integrity.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
