@@ -56,13 +56,7 @@ def replace_dart_method(source: str, signature: str, replacement: str) -> str:
 
 
 def patch_onboarding(source: str) -> str:
-    if 'bool _isFinishing = false;' not in source:
-        anchor = '  int _currentStep = 0;'
-        if anchor not in source:
-            raise SystemExit('Onboarding state anchor not found')
-        source = source.replace(anchor, anchor + '\n  bool _isFinishing = false;', 1)
-
-    replacement = '''  Future<void> _finishOnboarding() async {
+    next_method = """  void _goNext() {
     if (_isFinishing) return;
     if (!_canGoNext()) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -70,62 +64,39 @@ def patch_onboarding(source: str) -> str:
       );
       return;
     }
-
-    setState(() => _isFinishing = true);
-    try {
-      final profile = UserProfile(
-        name: _nameController.text.trim(),
-        country: _countryController.text.trim(),
-        city: _cityController.text.trim(),
-        incomeGoalType: _incomeGoalType,
-        incomeGoalAmount: double.tryParse(_incomeGoalAmountController.text.trim()) ?? 0.0,
-        debtAmount: double.tryParse(_debtAmountController.text.trim()) ?? 0.0,
-        dailyRepayment: double.tryParse(_dailyRepaymentController.text.trim()) ?? 0.0,
-        workArea: _workAreaController.text.trim(),
-        workStartHour: _workStartHour,
-        workEndHour: _workEndHour,
-        onboardingCompleted: true,
-      );
-
-      final box = Hive.box<UserProfile>(HiveBoxes.userProfile);
-      await box.put('profile', profile);
-      await box.flush();
-      final savedProfile = box.get('profile');
-      if (savedProfile?.onboardingCompleted != true) {
-        throw StateError('Saved profile did not pass onboarding verification.');
-      }
-
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const DashboardScreen()),
-      );
-    } catch (error, stackTrace) {
-      debugPrint('WithMate onboarding completion failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ذخیره اطلاعات کامل نشد. دوباره تلاش کنید.')),
-      );
-    } finally {
-      if (mounted) setState(() => _isFinishing = false);
+    FocusScope.of(context).unfocus();
+    if (_currentStep >= _totalSteps - 1) {
+      _finishOnboarding();
+      return;
     }
-  }'''
-    source = replace_dart_method(source, '  Future<void> _finishOnboarding() async', replacement)
-    source = source.replace('              onPressed: _goNext,', '              onPressed: _isFinishing ? null : _goNext,', 1)
-    source = source.replace('''              child: Text(
-                _currentStep == _totalSteps - 1 ? strings.startButton : strings.next,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-              ),''', '''              child: _isFinishing
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : Text(
-                      _currentStep == _totalSteps - 1 ? strings.startButton : strings.next,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                    ),''', 1)
-    return source
+    final nextStep = _currentStep + 1;
+    setState(() => _currentStep = nextStep);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) return;
+      _pageController.animateToPage(
+        nextStep,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    });
+  }"""
+    source = replace_dart_method(source, '  void _goNext()', next_method)
+
+    back_method = """  void _goBack() {
+    if (_currentStep == 0 || _isFinishing) return;
+    FocusScope.of(context).unfocus();
+    final previousStep = _currentStep - 1;
+    setState(() => _currentStep = previousStep);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) return;
+      _pageController.animateToPage(
+        previousStep,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    });
+  }"""
+    source = replace_dart_method(source, '  void _goBack()', back_method)
 
 
 def patch_map_screen(source: str) -> str:
