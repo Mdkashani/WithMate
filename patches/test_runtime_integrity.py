@@ -55,5 +55,3 @@ class RuntimeIntegrityTests(unittest.TestCase):
         self.assertIn('polylinePoints: points', result)
         self.assertEqual(result, patch_neshan_service(result))
 
-
-if (require.main === module) {}
