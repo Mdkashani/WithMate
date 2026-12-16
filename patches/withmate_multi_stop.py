@@ -115,7 +115,7 @@ main = main.replace(
           fare: data['fare'] as String?,""", 1)
 
 start = main.find("Future<void> _processOffer({")
-end = main.find("Future<Map<String, dynamic>> _resolveRoute(", start)
+end = main.find("\\nclass WithMateApp", start)
 if start < 0 or end < 0:
     raise SystemExit("Offer pipeline anchors missing")
 
