@@ -27,6 +27,8 @@ class RuntimeIntegrityTests(unittest.TestCase):
         self.assertNotIn('await NotificationService.instance.scheduleDailyMorningAlarm', result)
         self.assertIn('.then<void>', result)
         self.assertIn('Navigator.of(context).pushReplacement', result)
+        self.assertIn("import 'daily_questions_screen.dart';", result)
+        self.assertIn('const DailyQuestionsScreen()', result)
         self.assertEqual(result, patch_onboarding(result))
 
     def test_map_does_not_invent_destination_or_straight_line(self):
