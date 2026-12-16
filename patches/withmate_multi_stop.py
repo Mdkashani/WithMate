@@ -306,7 +306,7 @@ const oldConfirm = r"""    _selectedOfferFields[_confirmField] = block.text.trim
         _confirmPackage = null;
         _confirmBlocks = null;
       });
-    }"""
+    }""";
 const newConfirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
     final value = block.text.trim();
     if (value.isEmpty) return;
