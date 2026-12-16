@@ -44,7 +44,7 @@ import 'package:withmate/services/trip_stop_parser.dart';
 void main() {
   group('TripStopParser', () {
     test('parses labelled Persian stops in order', () {
-      expect(TripStopParser.parse('مسیر ۱: آزادی\\\\nمسیر ۲: ونک'), ['آزادی', 'ونک']);
+      expect(TripStopParser.parse('مسیر ۱: آزادی\\nمسیر ۲: ونک'), ['آزادی', 'ونک']);
     });
     test('keeps one destination', () {
       expect(TripStopParser.parse('خیابان ولیعصر'), ['خیابان ولیعصر']);
@@ -340,6 +340,7 @@ new_confirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size scre
         _confirmPackage = null;
         _confirmBlocks = null;
       });
+      _setMode(OverlayPanelMode.analysis);
     }
   }
 
