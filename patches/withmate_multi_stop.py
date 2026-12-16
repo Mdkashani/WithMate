@@ -278,9 +278,21 @@ overlay = replace_once(overlay,
     "          _selectedOfferFields.clear();\n          _selectedDestinations.clear();",
     "reset selected stops")
 overlay = replace_once(overlay,
-    "                onTap: _confirmTap,\n              )",
-    "                onTap: _confirmTap,\n                selectedDestinations: _selectedDestinations,\n                onContinue: _continueDestinationSelection,\n              )",
-    "confirmation panel callbacks")
+    "                onConfirmTap: _confirmTap,\n                onClose: _closeAnalysis,",
+    "                onConfirmTap: _confirmTap,\n                selectedDestinations: _selectedDestinations,\n                onContinueDestinationSelection: _continueDestinationSelection,\n                onClose: _closeAnalysis,",
+    "expanded review confirmation callbacks")
+overlay = replace_once(overlay,
+    "  final Future<void> Function(ExtractedTextBlock, Size) onConfirmTap;",
+    "  final Future<void> Function(ExtractedTextBlock, Size) onConfirmTap;\n  final List<String> selectedDestinations;\n  final VoidCallback onContinueDestinationSelection;",
+    "expanded review multi-select fields")
+overlay = replace_once(overlay,
+    "    required this.onConfirmTap, required this.onClose, required this.onReject,",
+    "    required this.onConfirmTap, required this.selectedDestinations,\n    required this.onContinueDestinationSelection, required this.onClose, required this.onReject,",
+    "expanded review multi-select constructor")
+overlay = replace_once(overlay,
+    "_ConfirmationPanel(blocks: blocks!, activeField: activeField, onTap: onConfirmTap)",
+    "_ConfirmationPanel(blocks: blocks!, activeField: activeField, onTap: onConfirmTap,\n                selectedDestinations: selectedDestinations, onContinue: onContinueDestinationSelection)",
+    "wire multi-select to confirmation panel")
 
 confirm_start = overlay.find("  Future<void> _confirmTap(")
 confirm_end = overlay.find("  /// Reason is one of:", confirm_start)
