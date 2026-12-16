@@ -34,10 +34,11 @@ parser = r"""class TripStopParser {
   }
 }
 """
+parser = parser.replace(chr(92) * 2, chr(92))
 service = root / "lib/services/trip_stop_parser.dart"
 service.parent.mkdir(parents=True, exist_ok=True)
 if not service.exists():
-    service.write_text("import 'package:flutter/foundation.dart';\\n\\n" + parser, encoding="utf-8")
+    service.write_text("import 'package:flutter/foundation.dart';" + chr(10) * 2 + parser, encoding="utf-8")
 elif "class TripStopParser" not in service.read_text(encoding="utf-8"):
     raise SystemExit("Unexpected trip_stop_parser.dart")
 test = """import 'package:flutter_test/flutter_test.dart';
@@ -60,6 +61,7 @@ void main() {
   });
 }
 """
+test = test.replace(chr(92) * 2, chr(92))
 test_file = root / "test/trip_stop_parser_test.dart"
 test_file.parent.mkdir(parents=True, exist_ok=True)
 test_file.write_text(test, encoding="utf-8")
@@ -69,7 +71,7 @@ main = main_file.read_text(encoding="utf-8")
 if "services/trip_stop_parser.dart" not in main:
     anchor = "import 'services/trip_session_service.dart';"
     if anchor not in main: raise SystemExit("TripSessionService import anchor missing")
-    main = main.replace(anchor, anchor + "\\nimport 'services/trip_stop_parser.dart';", 1)
+    main = main.replace(anchor, anchor + chr(10) + "import 'services/trip_stop_parser.dart';", 1)
 main = main.replace(
 """      await _processOffer(
         appPackage: appPackage,
