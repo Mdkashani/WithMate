@@ -1,32 +1,29 @@
 from pathlib import Path
 import sys
+
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 
-def edit(path, old, new, label):
-    f = root / path
-    s = f.read_text(encoding="utf-8")
-    if new in s:
-        print("Already applied:", label)
-        return
-    if old not in s:
-        raise SystemExit("Patch anchor not found: " + label + " (" + path + ")")
-    f.write_text(s.replace(old, new, 1), encoding="utf-8")
-    print("Patched:", label)
+def replace_once(source, old, new, label):
+    if new in source:
+        return source
+    if old not in source:
+        raise SystemExit("Patch anchor not found: " + label)
+    return source.replace(old, new, 1)
 
-# Parse only explicit route labels and unambiguous list separators.
+# Explicit route labels are split; ordinary street names are kept intact.
 parser = r"""class TripStopParser {
   static List<String> parse(String? raw) {
     if (raw == null || raw.trim().isEmpty) return const [];
     final normalized = raw
-        .replaceAll(RegExp(r'مسیر\\s*[0-9۰-۹٠-٩]+\\s*[:：،-]?'), '\\n')
-        .replaceAll('؛', '\\n')
-        .replaceAll(';', '\\n')
-        .replaceAll('→', '\\n')
-        .replaceAll('\\r', '\\n');
+        .replaceAll(RegExp(r'مسیر\s*[0-9۰-۹٠-٩]+\s*[:：،-]?'), '\n')
+        .replaceAll('؛', '\n')
+        .replaceAll(';', '\n')
+        .replaceAll('→', '\n')
+        .replaceAll('\r', '\n');
     final seen = <String>{};
     final result = <String>[];
-    for (final part in normalized.split('\\n')) {
-      final value = part.trim().replaceAll(RegExp(r'^[،,:：\\-\\s]+|[،,:：\\-\\s]+$'), '');
+    for (final part in normalized.split('\n')) {
+      final value = part.trim().replaceAll(RegExp(r'^[،,:：\-\s]+|[،,:：\-\s]+$'), '');
       if (value.isEmpty) continue;
       if (seen.add(value)) result.add(value);
     }
@@ -34,15 +31,16 @@ parser = r"""class TripStopParser {
   }
 }
 """
-parser = parser.replace(chr(92) * 2, chr(92))
 service = root / "lib/services/trip_stop_parser.dart"
 service.parent.mkdir(parents=True, exist_ok=True)
 if not service.exists():
-    service.write_text("import 'package:flutter/foundation.dart';" + chr(10) * 2 + parser, encoding="utf-8")
+    service.write_text(parser, encoding="utf-8")
 elif "class TripStopParser" not in service.read_text(encoding="utf-8"):
     raise SystemExit("Unexpected trip_stop_parser.dart")
+
 test = """import 'package:flutter_test/flutter_test.dart';
 import 'package:withmate/services/trip_stop_parser.dart';
+
 void main() {
   group('TripStopParser', () {
     test('parses labelled Persian stops in order', () {
@@ -61,7 +59,6 @@ void main() {
   });
 }
 """
-test = test.replace(chr(92) * 2, chr(92))
 test_file = root / "test/trip_stop_parser_test.dart"
 test_file.parent.mkdir(parents=True, exist_ok=True)
 test_file.write_text(test, encoding="utf-8")
@@ -69,9 +66,11 @@ test_file.write_text(test, encoding="utf-8")
 main_file = root / "lib/main.dart"
 main = main_file.read_text(encoding="utf-8")
 if "services/trip_stop_parser.dart" not in main:
-    anchor = "import 'services/trip_session_service.dart';"
-    if anchor not in main: raise SystemExit("TripSessionService import anchor missing")
-    main = main.replace(anchor, anchor + chr(10) + "import 'services/trip_stop_parser.dart';", 1)
+    import_anchor = "import 'services/trip_session_service.dart';"
+    if import_anchor not in main:
+        raise SystemExit("TripSessionService import anchor missing")
+    main = main.replace(import_anchor, import_anchor + "\nimport 'services/trip_stop_parser.dart';", 1)
+
 main = main.replace(
 """      await _processOffer(
         appPackage: appPackage,
@@ -95,7 +94,9 @@ main = main.replace(
 
 start = main.find("Future<void> _processOffer({")
 end = main.find("Future<Map<String, dynamic>> _resolveRoute(", start)
-if start < 0 or end < 0: raise SystemExit("Offer pipeline anchors missing")
+if start < 0 or end < 0:
+    raise SystemExit("Offer pipeline anchors missing")
+
 process = r"""Future<void> _processOffer({
   required String appPackage,
   required String? origin,
@@ -123,7 +124,7 @@ process = r"""Future<void> _processOffer({
   final generation = ++_offerGeneration;
   TripSessionService.instance.beginDirectOffer(originText: origin, fareText: fare);
 
-  // Update the bubble before any network request.
+  // The bubble is updated before geocoding or routing begins.
   await FlutterOverlayWindow.shareData({
     'type': 'tripFields', 'origin': origin, 'destination': label,
     'destinations': stops, 'fare': fare, 'routeStatus': 'calculating',
@@ -167,8 +168,8 @@ process = r"""Future<void> _processOffer({
   );
 }
 
-/// Resolve each stop in the given order and request every real Neshan leg.
-/// No stop is silently dropped and no straight-line fallback is generated.
+/// Resolve every stop in the given order and request each real Neshan leg.
+/// A failed leg invalidates the complete route; no destination is dropped.
 Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> destinationTexts) async {
   if (originText == null || destinationTexts.isEmpty) {
     return {'routeStatus': 'invalid', 'routeMessage': 'مبدأ یا فهرست مقصدها خالی است.'};
@@ -263,51 +264,29 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
   }
 }
 """
-main = main.substring(0, start) + process + main.substring(end);
-main_file.write_text(main, encoding="utf-8");
+main = main[:start] + process + main[end:]
+main_file.write_text(main, encoding="utf-8")
 
-const overlayFile = root / "lib/overlay/profitability_overlay.dart";
-let o = overlayFile.read_text(encoding="utf-8");
-function rep(oldText, newText, label) {
-  if (o.includes(newText)) return;
-  if (!o.includes(oldText)) throw new Error("Overlay anchor missing: " + label);
-  o = o.replace(oldText, newText);
-}
-rep("  final Map<String, String> _selectedOfferFields = {};",
-    "  final Map<String, String> _selectedOfferFields = {};\n  final List<String> _selectedDestinations = [];", "selected stop state");
-rep("          _selectedOfferFields.clear();",
-    "          _selectedOfferFields.clear();\n          _selectedDestinations.clear();", "reset selected stops");
-rep("                onTap: _confirmTap,\n              )",
-    "                onTap: _confirmTap,\n                selectedDestinations: _selectedDestinations,\n                onContinue: _continueDestinationSelection,\n              )", "confirmation panel callbacks");
+overlay_file = root / "lib/overlay/profitability_overlay.dart"
+overlay = overlay_file.read_text(encoding="utf-8")
+overlay = replace_once(overlay,
+    "  final Map<String, String> _selectedOfferFields = {};",
+    "  final Map<String, String> _selectedOfferFields = {};\n  final List<String> _selectedDestinations = [];",
+    "selected stop state")
+overlay = replace_once(overlay,
+    "          _selectedOfferFields.clear();",
+    "          _selectedOfferFields.clear();\n          _selectedDestinations.clear();",
+    "reset selected stops")
+overlay = replace_once(overlay,
+    "                onTap: _confirmTap,\n              )",
+    "                onTap: _confirmTap,\n                selectedDestinations: _selectedDestinations,\n                onContinue: _continueDestinationSelection,\n              )",
+    "confirmation panel callbacks")
 
-const oldConfirm = r"""    _selectedOfferFields[_confirmField] = block.text.trim();
-    if (_confirmField == 'origin') {
-      setState(() => _confirmField = 'destination');
-    } else if (_confirmField == 'destination') {
-      setState(() => _confirmField = 'fare');
-    } else {
-      FlutterOverlayWindow.shareData({
-        'type': 'confirmedOffer',
-        'package': _confirmPackage,
-        'origin': _selectedOfferFields['origin'],
-        'destination': _selectedOfferFields['destination'],
-        'fare': _selectedOfferFields['fare'],
-      });
-      setState(() {
-        _origin = _selectedOfferFields['origin'];
-        _destination = _selectedOfferFields['destination'];
-        _fare = _parseNumber(_selectedOfferFields['fare']);
-        _etaMinutes = null;
-        _distanceKm = null;
-        _rank = null;
-      });
-      // All 3 fields confirmed for this offer - back to the normal chip.
-      setState(() {
-        _confirmPackage = null;
-        _confirmBlocks = null;
-      });
-    }""";
-const newConfirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
+confirm_start = overlay.find("  Future<void> _confirmTap(")
+confirm_end = overlay.find("  /// Reason is one of:", confirm_start)
+if confirm_start < 0 or confirm_end < 0:
+    raise SystemExit("Overlay confirmation method bounds not found")
+new_confirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
     final value = block.text.trim();
     if (value.isEmpty) return;
     final xRatio = (block.left + block.right) / 2 / screenSize.width;
@@ -343,8 +322,11 @@ const newConfirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size
       setState(() {
         _destination = stops.join(' ← ');
         _fare = _parseNumber(_selectedOfferFields['fare']);
-        _etaMinutes = null; _distanceKm = null; _rank = null;
-        _confirmPackage = null; _confirmBlocks = null;
+        _etaMinutes = null;
+        _distanceKm = null;
+        _rank = null;
+        _confirmPackage = null;
+        _confirmBlocks = null;
       });
     }
   }
@@ -355,10 +337,12 @@ const newConfirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size
       _selectedOfferFields['destination'] = _selectedDestinations.join(' ← ');
       _confirmField = 'fare';
     });
-  }""";
-rep(oldConfirm, newConfirm, "multi-select confirmation logic");
+  }
 
-rep(
+"""
+overlay = overlay[:confirm_start] + new_confirm + overlay[confirm_end:]
+
+overlay = replace_once(overlay,
 """  final Future<void> Function(ExtractedTextBlock block, Size screenSize) onTap;
 
   const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap});""",
@@ -369,15 +353,16 @@ rep(
   const _ConfirmationPanel({
     required this.blocks, required this.activeField, required this.onTap,
     required this.selectedDestinations, required this.onContinue,
-  });""", "confirmation panel properties");
+  });""",
+"confirmation panel properties")
 
-const panelTail = r"""          ),
+panel_tail = """          ),
         ],
       ),
     );
   }
-}""";
-const panelTailNew = r"""          ),
+}"""
+panel_tail_new = """          ),
           if (activeField == 'destination' && selectedDestinations.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text('مقصدهای انتخاب‌شده: ' + selectedDestinations.length.toString(),
@@ -405,17 +390,19 @@ const panelTailNew = r"""          ),
       ),
     );
   }
-}""";
-if (!o.includes(panelTailNew)) {
-  const pos = o.lastIndexOf(panelTail);
-  if (pos < 0) throw new Error("Confirmation panel insertion point missing");
-  o = o.substring(0, pos) + panelTailNew + o.substring(pos + panelTail.length);
-}
+}"""
+if panel_tail_new not in overlay:
+    pos = overlay.rfind(panel_tail)
+    if pos < 0:
+        raise SystemExit("Confirmation panel insertion point missing")
+    overlay = overlay[:pos] + panel_tail_new + overlay[pos + len(panel_tail):]
 
-// Route map shows every stop, not only the first and last.
-rep("  List<List<double>> _routePoints = [];",
-    "  List<List<double>> _routePoints = [];\n  List<List<double>> _routeStopPoints = [];", "route stop marker state");
-rep(
+# Pass every route stop to the map and draw a marker for each one.
+overlay = replace_once(overlay,
+    "  List<List<double>> _routePoints = [];",
+    "  List<List<double>> _routePoints = [];\n  List<List<double>> _routeStopPoints = [];",
+    "route stop marker state")
+overlay = replace_once(overlay,
 """          _routePoints = rawPoints == null
               ? []
               : rawPoints.map((point) => (point as List)
@@ -426,20 +413,29 @@ rep(
                   .map((value) => (value as num).toDouble()).toList()).toList();
           final rawStops = data['routeStopPoints'] as List?;
           _routeStopPoints = rawStops == null ? [] : rawStops.map((point) =>
-              (point as List).map((value) => (value as num).toDouble()).toList()).toList();""", "receive route stop markers");
-rep("                routePoints: _routePoints,\n                rank: _rank,",
-    "                routePoints: _routePoints,\n                routeStopPoints: _routeStopPoints,\n                rank: _rank,", "pass route stop markers");
-rep("  final List<List<double>> routePoints;\n  final TripRank? rank;",
-    "  final List<List<double>> routePoints;\n  final List<List<double>> routeStopPoints;\n  final TripRank? rank;", "review route stop property");
-rep("    required this.routeMessage, required this.routePoints, required this.rank,",
-    "    required this.routeMessage, required this.routePoints,\n    required this.routeStopPoints, required this.rank,", "review route stop constructor");
-rep("_OrderMiniMap(routePoints: routePoints, routeStatus: routeStatus)",
-    "_OrderMiniMap(routePoints: routePoints, routeStopPoints: routeStopPoints, routeStatus: routeStatus)", "pass stops to mini map");
-rep(
-"  final List<List<double>> routePoints;\n  final String? routeStatus;\n  const _OrderMiniMap({required this.routePoints, required this.routeStatus});",
-"  final List<List<double>> routePoints;\n  final List<List<double>> routeStopPoints;\n  final String? routeStatus;\n  const _OrderMiniMap({required this.routePoints, required this.routeStopPoints, required this.routeStatus});",
-"mini map stop input");
-rep(
+              (point as List).map((value) => (value as num).toDouble()).toList()).toList();""",
+"receive route stop markers")
+overlay = replace_once(overlay,
+    "                routePoints: _routePoints,\n                rank: _rank,",
+    "                routePoints: _routePoints,\n                routeStopPoints: _routeStopPoints,\n                rank: _rank,",
+    "pass route stop markers")
+overlay = replace_once(overlay,
+    "  final List<List<double>> routePoints;\n  final TripRank? rank;",
+    "  final List<List<double>> routePoints;\n  final List<List<double>> routeStopPoints;\n  final TripRank? rank;",
+    "review route stop property")
+overlay = replace_once(overlay,
+    "    required this.routeMessage, required this.routePoints, required this.rank,",
+    "    required this.routeMessage, required this.routePoints,\n    required this.routeStopPoints, required this.rank,",
+    "review route stop constructor")
+overlay = replace_once(overlay,
+    "_OrderMiniMap(routePoints: routePoints, routeStatus: routeStatus)",
+    "_OrderMiniMap(routePoints: routePoints, routeStopPoints: routeStopPoints, routeStatus: routeStatus)",
+    "pass stops to mini map")
+overlay = replace_once(overlay,
+    "  final List<List<double>> routePoints;\n  final String? routeStatus;\n  const _OrderMiniMap({required this.routePoints, required this.routeStatus});",
+    "  final List<List<double>> routePoints;\n  final List<List<double>> routeStopPoints;\n  final String? routeStatus;\n  const _OrderMiniMap({required this.routePoints, required this.routeStopPoints, required this.routeStatus});",
+    "mini map stop input")
+overlay = replace_once(overlay,
 """          markers: [
             NeshanMarker(id: 'offer-origin', position: origin),
             NeshanMarker(id: 'offer-destination', position: destination),
@@ -453,6 +449,8 @@ rep(
                 position: LatLng(entry.value[0], entry.value[1]),
                 title: entry.key == 0 ? 'مبدأ سفارش' : 'مقصد ' + entry.key.toString(),
                 color: entry.key == 0 ? const Color(0xFF00BAA9) : const Color(0xFFFFC107),
-              )).toList(),""", "draw every stop marker");
-overlayFile.write_text(o, encoding="utf-8");
-print("Applied multi-stop selection, ordered routing, totals and mini-map markers.");
+              )).toList(),""",
+    "draw every stop marker")
+
+overlay_file.write_text(overlay, encoding="utf-8")
+print("Applied ordered multi-stop selection, Neshan legs, totals and mini-map markers.")
