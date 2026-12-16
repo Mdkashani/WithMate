@@ -63,6 +63,28 @@ test_file = root / "test/trip_stop_parser_test.dart"
 test_file.parent.mkdir(parents=True, exist_ok=True)
 test_file.write_text(test, encoding="utf-8")
 
+template_file = root / "lib/services/template_learning_service.dart"
+template = template_file.read_text(encoding="utf-8")
+template = replace_once(template,
+"""    return {
+      'origin': closestTo(template.originXRatio, template.originYRatio),
+      'destination': closestTo(template.destinationXRatio, template.destinationYRatio),
+      'fare': closestTo(template.fareXRatio, template.fareYRatio),
+    };""",
+"""    final routeBlocks = blocks.where((block) =>
+        RegExp(r'مسیر\\s*[0-9۰-۹٠-٩]+').hasMatch(block.text)).toList()
+      ..sort((a, b) => a.top.compareTo(b.top));
+    final destinationText = routeBlocks.length > 1
+        ? routeBlocks.map((block) => block.text.trim()).join('\\n')
+        : closestTo(template.destinationXRatio, template.destinationYRatio);
+    return {
+      'origin': closestTo(template.originXRatio, template.originYRatio),
+      'destination': destinationText,
+      'fare': closestTo(template.fareXRatio, template.fareYRatio),
+    };""",
+"extract every labelled route stop from learned app")
+template_file.write_text(template, encoding="utf-8")
+
 main_file = root / "lib/main.dart"
 main = main_file.read_text(encoding="utf-8")
 if "services/trip_stop_parser.dart" not in main:
