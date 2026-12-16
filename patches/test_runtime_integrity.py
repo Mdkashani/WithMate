@@ -7,7 +7,8 @@ from withmate_runtime_integrity import (
 
 class RuntimeIntegrityTests(unittest.TestCase):
     def test_onboarding_navigation_and_persistence_are_nonblocking(self):
-        source = """class State {
+        source = """import 'dashboard_screen.dart';
+class State {
   int _currentStep = 0;
   void _goNext() { setState(() => _currentStep++); _pageController.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut); }
   void _goBack() { setState(() => _currentStep--); _pageController.previousPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut); }
