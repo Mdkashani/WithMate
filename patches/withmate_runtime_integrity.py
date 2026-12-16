@@ -60,7 +60,7 @@ def patch_onboarding(source: str) -> str:
     if "import '../services/notification_service.dart';" not in source:
         source = "import '../services/notification_service.dart';\n" + source
     if "import 'daily_questions_screen.dart';" not in source:
-        source = source.replace("import 'dashboard_screen.dart';", "import 'dashboard_screen.dart';\\nimport 'daily_questions_screen.dart';", 1)
+        source = source.replace("import 'dashboard_screen.dart';", "import 'dashboard_screen.dart';\nimport 'daily_questions_screen.dart';", 1)
 
     next_method = """  void _goNext() {
     if (_isFinishing) return;
