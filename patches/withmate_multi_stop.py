@@ -280,42 +280,33 @@ rep("          _selectedOfferFields.clear();",
 rep("                onTap: _confirmTap,\n              )",
     "                onTap: _confirmTap,\n                selectedDestinations: _selectedDestinations,\n                onContinue: _continueDestinationSelection,\n              )", "confirmation panel callbacks");
 
-const oldConfirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
-    final xRatio = (block.left + block.right) / 2 / screenSize.width;
-    final yRatio = (block.top + block.bottom) / 2 / screenSize.height;
-
-    await _templateLearning.confirmField(
-      appPackage: _confirmPackage!,
-      fieldType: _confirmField,
-      xRatio: xRatio,
-      yRatio: yRatio,
-    );
-
-    // Relay to the background isolate (see the matching overlayListener in
-    // backgroundServiceMain(), main.dart) so its own, separate
-    // Box<TripFieldTemplate> handle gets this write too, instead of
-    // depending on whether Hive makes one isolate's write visible through
-    // another isolate's already-open handle on the same box file.
-    FlutterOverlayWindow.shareData({
-      'type': 'templateFieldConfirmed',
-      'package': _confirmPackage,
-      'fieldType': _confirmField,
-      'xRatio': xRatio,
-      'yRatio': yRatio,
-    });
-
+const oldConfirm = r"""    _selectedOfferFields[_confirmField] = block.text.trim();
     if (_confirmField == 'origin') {
       setState(() => _confirmField = 'destination');
     } else if (_confirmField == 'destination') {
       setState(() => _confirmField = 'fare');
     } else {
+      FlutterOverlayWindow.shareData({
+        'type': 'confirmedOffer',
+        'package': _confirmPackage,
+        'origin': _selectedOfferFields['origin'],
+        'destination': _selectedOfferFields['destination'],
+        'fare': _selectedOfferFields['fare'],
+      });
+      setState(() {
+        _origin = _selectedOfferFields['origin'];
+        _destination = _selectedOfferFields['destination'];
+        _fare = _parseNumber(_selectedOfferFields['fare']);
+        _etaMinutes = null;
+        _distanceKm = null;
+        _rank = null;
+      });
       // All 3 fields confirmed for this offer - back to the normal chip.
       setState(() {
         _confirmPackage = null;
         _confirmBlocks = null;
       });
-    }
-  }""";
+    }"""
 const newConfirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
     final value = block.text.trim();
     if (value.isEmpty) return;
