@@ -10,6 +10,22 @@ def replace_once(source, old, new, label):
         raise SystemExit("Patch anchor not found: " + label)
     return source.replace(old, new, 1)
 
+def patch_route_center(source):
+    old = """  final center = rider ?? AppSettingsService.manualCityCoords() ??
+      const GeoPoint(35.6892, 51.3890);"""
+    new = """  final center = rider ?? AppSettingsService.manualCityCoords();
+  if (center == null) {
+    return {
+      'routeStatus': 'failed',
+      'routeMessage': 'برای پیدا کردن نشانی‌ها، موقعیت مکانی یا شهر محل فعالیت را مشخص کنید.',
+    };
+  }"""
+    if new in source:
+        return source
+    if old not in source:
+        raise SystemExit("Patch anchor not found: multi-stop route center fallback")
+    return source.replace(old, new, 1)
+
 # Explicit route labels are split; ordinary street names are kept intact.
 parser = r"""class TripStopParser {
   static List<String> parse(String? raw) {
@@ -119,7 +135,7 @@ end = main.find("\nclass WithMateApp", start)
 if start < 0 or end < 0:
     raise SystemExit("Offer pipeline anchors missing")
 
-process = r"""Future<void> _processOffer({
+process = patch_route_center(r"""Future<void> _processOffer({
   required String appPackage,
   required String? origin,
   required String? destination,
