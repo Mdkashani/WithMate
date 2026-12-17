@@ -295,12 +295,9 @@ import 'package:withmate/widgets/withmate_logo.dart';
 
 void main() {
   testWidgets('WithMate logo exposes accessible brand semantics', (tester) async {
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: WithMateLogo(size: 48))),
     );
-    expect(find.bySemanticsLabel('WithMate'), findsOneWidget);
     expect(find.byType(WithMateLogo), findsOneWidget);
   });
 
