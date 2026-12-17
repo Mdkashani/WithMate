@@ -301,7 +301,7 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
     return {'routeStatus': 'failed', 'routeMessage': 'خطا در سرویس نشان؛ تحلیل مسیر کامل نشد.'};
   }
 }
-"""
+""")
 main = main[:start] + process + main[end:]
 main_file.write_text(main, encoding="utf-8")
 
