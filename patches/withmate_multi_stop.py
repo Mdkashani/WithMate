@@ -382,11 +382,26 @@ process = patch_route_center(r"""Future<void> _processOffer({
   final deliveryKm = (routeInfo['deliveryDistanceKm'] as num?)?.toDouble();
   if (pickupMinutes == null || deliveryMinutes == null || pickupKm == null || deliveryKm == null) return;
   if (generation != _offerGeneration) return;
-  await TripSessionService.instance.rankDirectOffer(
-    originText: origin, destinationText: orderedLabel, fareText: fare,
-    pickupMinutes: pickupMinutes, pickupDistanceKm: pickupKm,
-    deliveryMinutes: deliveryMinutes, deliveryDistanceKm: deliveryKm,
-  );
+  try {
+    await TripSessionService.instance.rankDirectOffer(
+      originText: origin, destinationText: orderedLabel, fareText: fare,
+      pickupMinutes: pickupMinutes, pickupDistanceKm: pickupKm,
+      deliveryMinutes: deliveryMinutes, deliveryDistanceKm: deliveryKm,
+    );
+  } catch (error, stackTrace) {
+    debugPrint('WithMate direct offer ranking failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+    await FlutterOverlayWindow.shareData({
+      'type': 'tripFields',
+      'origin': origin,
+      'destination': orderedLabel,
+      'destinations': orderedDestinationTexts,
+      'fare': fare,
+      ...routeInfo,
+      'routeStatus': 'failed',
+      'routeMessage': 'محاسبه اقتصادی سفارش با خطا متوقف شد؛ اطلاعات مسیر ذخیره شده است.',
+    });
+  }
 }
 
 /// Resolve every stop in the given order and request each real Neshan leg.
