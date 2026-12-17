@@ -260,7 +260,15 @@ manifest = root / "android/app/src/main/AndroidManifest.xml"
 if manifest.exists():
     s = manifest.read_text(encoding="utf-8")
     if 'android:icon="@drawable/ic_withmate_launcher"' not in s:
-        if '<application ' in s:
+        import re
+        if re.search(r'android:icon="[^"]+"', s):
+            s = re.sub(
+                r'android:icon="[^"]+"',
+                'android:icon="@drawable/ic_withmate_launcher"',
+                s,
+                count=1,
+            )
+        elif '<application ' in s:
             s = s.replace('<application ', '<application android:icon="@drawable/ic_withmate_launcher" ', 1)
         elif '<application>' in s:
             s = s.replace('<application>', '<application android:icon="@drawable/ic_withmate_launcher">', 1)
