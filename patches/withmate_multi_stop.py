@@ -238,7 +238,7 @@ process = patch_route_center(r"""Future<void> _processOffer({
 
   Map<String, dynamic> routeInfo;
   try {
-    routeInfo = await _resolveRoute(origin, stops).timeout(const Duration(seconds: 30));
+    routeInfo = await _resolveRoute(origin, stops).timeout(const Duration(seconds: 45));
   } catch (error, stackTrace) {
     debugPrint('WithMate route timeout/error: $error');
     debugPrintStack(stackTrace: stackTrace);
@@ -307,10 +307,8 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
         destLat: originPoint.latitude, destLng: originPoint.longitude)
         .timeout(const Duration(seconds: 10));
 
-    // Ask Neshan for each origin-to-stop road distance, then sort farthest first.
-    // Reuse the first sorted route as the first delivery leg to avoid an extra request.
-    final candidates = <DestinationCandidate>[];
-    final rankingRoutes = <int, NeshanRoute>{};
+    // Geocode every stop first. A missing stop invalidates the complete route.
+    final destinationPoints = <GeoPoint>[];
     for (var i = 0; i < searches.length; i++) {
       if (searches[i].isEmpty) {
         return {'routeStatus': 'failed', 'routeMessage': 'مقصد ' + (i + 1).toString() + ' در نشان پیدا نشد.'};
@@ -319,11 +317,19 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
       if (loc == null || loc['x'] is! num || loc['y'] is! num) {
         return {'routeStatus': 'failed', 'routeMessage': 'مختصات مقصد ' + (i + 1).toString() + ' معتبر نیست.'};
       }
-      final point = GeoPoint((loc['y'] as num).toDouble(), (loc['x'] as num).toDouble());
-      final directRoute = await NeshanService.getRoute(
+      destinationPoints.add(GeoPoint((loc['y'] as num).toDouble(), (loc['x'] as num).toDouble()));
+    }
+
+    // Rank all origin-to-stop road distances concurrently; reuse the first leg.
+    final rankingResults = await Future.wait(destinationPoints.map((point) =>
+      NeshanService.getRoute(
         originLat: originPoint.latitude, originLng: originPoint.longitude,
         destLat: point.latitude, destLng: point.longitude,
-      ).timeout(const Duration(seconds: 10));
+      ).timeout(const Duration(seconds: 10))));
+    final candidates = <DestinationCandidate>[];
+    final rankingRoutes = <int, NeshanRoute>{};
+    for (var i = 0; i < rankingResults.length; i++) {
+      final directRoute = rankingResults[i];
       if (directRoute == null || directRoute.distanceMeters <= 0 ||
           directRoute.durationSeconds <= 0 || directRoute.polylinePoints.length < 2) {
         return {'routeStatus': 'failed', 'routeMessage': 'فاصله واقعی مقصد ' + (i + 1).toString() + ' از مبدأ در نشان محاسبه نشد.'};
@@ -331,8 +337,8 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
       rankingRoutes[i] = directRoute;
       candidates.add(DestinationCandidate(
         name: destinationTexts[i],
-        latitude: point.latitude,
-        longitude: point.longitude,
+        latitude: destinationPoints[i].latitude,
+        longitude: destinationPoints[i].longitude,
         distanceFromOriginMeters: directRoute.distanceMeters,
         originalIndex: i,
       ));
