@@ -365,7 +365,7 @@ class _RouteInfoCard extends StatelessWidget {
   }
 }
 """
-map_source = map_source.replace("@@DART@@", "$" + "{")
+map_source = map_source.replace("@@DART@@", "$")
 (root / "lib/screens/map_screen.dart").write_text(map_source, encoding="utf-8")
 
 edit("lib/screens/settings_screen.dart",
