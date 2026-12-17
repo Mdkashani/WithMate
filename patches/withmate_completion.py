@@ -348,7 +348,7 @@ class _RouteInfoCard extends StatelessWidget {
                 decoration: BoxDecoration(color: AppColors.primaryTeal.withOpacity(0.16), borderRadius: BorderRadius.circular(7)),
                 child: Text('@@DART@@{e.key + 1}', style: const TextStyle(color: AppColors.primaryTeal, fontSize: 11, fontWeight: FontWeight.bold))),
               const SizedBox(width: 8),
-              Expanded(child: Text('@@DART@@{e.value['name'] ?? 'مقصد'}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              Expanded(child: Text("@@DART@@{e.value['name'] ?? 'مقصد'}", maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 12))),
             ]),
           )),
