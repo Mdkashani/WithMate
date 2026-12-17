@@ -75,12 +75,18 @@ addition = r"""
     await _box.put('depreciationCostPerKm', depreciationCostPerKm);
   }
 
-  static double operatingCostForDistanceKm(double km) => km <= 0 ? 0.0 :
-      RankingCostModel.estimate(distanceKm: km,
-        fuelConsumptionLPer100Km: fuelConsumptionLPer100Km,
-        fuelPricePerLiter: fuelPricePerLiter,
-        maintenanceCostPerKm: maintenanceCostPerKm,
-        depreciationCostPerKm: depreciationCostPerKm);
+  static double operatingCostForDistanceKm(double km) {
+    // Unit tests and early startup paths may evaluate offers before the
+    // settings box is opened. Existing behavior remains zero-cost in that case.
+    if (km <= 0 || !Hive.isBoxOpen(HiveBoxes.appSettings)) return 0.0;
+    return RankingCostModel.estimate(
+      distanceKm: km,
+      fuelConsumptionLPer100Km: fuelConsumptionLPer100Km,
+      fuelPricePerLiter: fuelPricePerLiter,
+      maintenanceCostPerKm: maintenanceCostPerKm,
+      depreciationCostPerKm: depreciationCostPerKm,
+    );
+  }
 
 """
 edit("lib/services/app_settings_service.dart",
