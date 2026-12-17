@@ -202,6 +202,28 @@ replace_once(
     "import '../utils/constants.dart';\nimport '../widgets/withmate_logo.dart';",
     "onboarding logo import",
 )
+# Put the same compact brand mark in every standard page AppBar so the
+# visual identity does not disappear after leaving the splash/dashboard.
+import re
+for screen in (root / "lib/screens").glob("*_screen.dart"):
+    source = screen.read_text(encoding="utf-8")
+    if "AppBar(title: Text(" not in source:
+        continue
+    if "../widgets/withmate_logo.dart" not in source:
+        source = source.replace(
+            "import '../utils/constants.dart';",
+            "import '../utils/constants.dart';\nimport '../widgets/withmate_logo.dart';",
+            1,
+        )
+    source, count = re.subn(
+        r"AppBar\(title: Text\(([^()]+)\)\)",
+        "AppBar(title: Row(mainAxisSize: MainAxisSize.min, children: ["
+        "const WithMateLogo(size: 26), const SizedBox(width: 8), Text(\\1)]))",
+        source,
+    )
+    if count:
+        screen.write_text(source, encoding="utf-8")
+
 replace_once(
     "lib/screens/onboarding_screen.dart",
     "          children: [\n            _buildProgressBar(),",
@@ -252,6 +274,8 @@ import 'package:withmate/widgets/withmate_logo.dart';
 
 void main() {
   testWidgets('WithMate logo exposes accessible brand semantics', (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: WithMateLogo(size: 48))),
     );
