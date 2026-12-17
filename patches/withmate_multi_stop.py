@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+from multi_stop_location_guard import patch_route_center
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 
@@ -8,22 +9,6 @@ def replace_once(source, old, new, label):
         return source
     if old not in source:
         raise SystemExit("Patch anchor not found: " + label)
-    return source.replace(old, new, 1)
-
-def patch_route_center(source):
-    old = """  final center = rider ?? AppSettingsService.manualCityCoords() ??
-      const GeoPoint(35.6892, 51.3890);"""
-    new = """  final center = rider ?? AppSettingsService.manualCityCoords();
-  if (center == null) {
-    return {
-      'routeStatus': 'failed',
-      'routeMessage': 'برای پیدا کردن نشانی‌ها، موقعیت مکانی یا شهر محل فعالیت را مشخص کنید.',
-    };
-  }"""
-    if new in source:
-        return source
-    if old not in source:
-        raise SystemExit("Patch anchor not found: multi-stop route center fallback")
     return source.replace(old, new, 1)
 
 # Explicit route labels are split; ordinary street names are kept intact.

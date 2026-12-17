@@ -1,5 +1,5 @@
 import unittest
-from withmate_multi_stop import patch_route_center
+from multi_stop_location_guard import patch_route_center
 
 
 class MultiStopLocationGuardTests(unittest.TestCase):
