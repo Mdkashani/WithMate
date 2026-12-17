@@ -135,6 +135,12 @@ if "services/trip_stop_parser.dart" not in main:
     if import_anchor not in main:
         raise SystemExit("TripSessionService import anchor missing")
     main = main.replace(import_anchor, import_anchor + "\nimport 'services/trip_stop_parser.dart';", 1)
+if "services/destination_ordering_service.dart" not in main:
+    main = main.replace(
+        "import 'services/trip_stop_parser.dart';",
+        "import 'services/trip_stop_parser.dart';\\nimport 'services/destination_ordering_service.dart';",
+        1,
+    )
 
 main = main.replace(
 """      await _processOffer(
@@ -205,16 +211,19 @@ process = patch_route_center(r"""Future<void> _processOffer({
     routeInfo = {'routeStatus': 'failed', 'routeMessage': 'دریافت مسیر کامل نشد؛ اتصال و سرویس نشان را بررسی کنید.'};
   }
   if (generation != _offerGeneration) return;
+  final orderedDestinationTexts = (routeInfo['orderedDestinations'] as List?)
+      ?.whereType<String>().toList() ?? stops;
+  final orderedLabel = orderedDestinationTexts.join(' ← ');
   await FlutterOverlayWindow.shareData({
-    'type': 'tripFields', 'origin': origin, 'destination': label,
-    'destinations': stops, 'fare': fare, ...routeInfo,
+    'type': 'tripFields', 'origin': origin, 'destination': orderedLabel,
+    'destinations': orderedDestinationTexts, 'fare': fare, ...routeInfo,
   });
   if (routeInfo['routeStatus'] != 'ready') return;
   final goal = TripSessionService.instance.hourlyGoalProvider();
   if (goal <= 0 || !goal.isFinite) {
     await FlutterOverlayWindow.shareData({
-      'type': 'tripFields', 'origin': origin, 'destination': label,
-      'destinations': stops, 'fare': fare, ...routeInfo,
+      'type': 'tripFields', 'origin': origin, 'destination': orderedLabel,
+      'destinations': orderedDestinationTexts, 'fare': fare, ...routeInfo,
       'routeStatus': 'partial',
       'routeMessage': 'برای تحلیل اقتصادی، هدف درآمد ساعتی را در تنظیمات مشخص کنید.',
     });
@@ -227,7 +236,7 @@ process = patch_route_center(r"""Future<void> _processOffer({
   if (pickupMinutes == null || deliveryMinutes == null || pickupKm == null || deliveryKm == null) return;
   if (generation != _offerGeneration) return;
   await TripSessionService.instance.rankDirectOffer(
-    originText: origin, destinationText: label, fareText: fare,
+    originText: origin, destinationText: orderedLabel, fareText: fare,
     pickupMinutes: pickupMinutes, pickupDistanceKm: pickupKm,
     deliveryMinutes: deliveryMinutes, deliveryDistanceKm: deliveryKm,
   );
@@ -259,8 +268,15 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
     final searches = await Future.wait(destinationTexts.map((text) =>
       NeshanService.search(text, centerLat: originPoint.latitude, centerLng: originPoint.longitude)
         .timeout(const Duration(seconds: 8))));
-    final stops = <GeoPoint>[];
-    final stopDetails = <Map<String, dynamic>>[];
+    final pickupFuture = rider == null ? Future<NeshanRoute?>.value(null) :
+      NeshanService.getRoute(originLat: rider.latitude, originLng: rider.longitude,
+        destLat: originPoint.latitude, destLng: originPoint.longitude)
+        .timeout(const Duration(seconds: 10));
+
+    // Ask Neshan for each origin-to-stop road distance, then sort farthest first.
+    // Reuse the first sorted route as the first delivery leg to avoid an extra request.
+    final candidates = <DestinationCandidate>[];
+    final rankingRoutes = <int, NeshanRoute>{};
     for (var i = 0; i < searches.length; i++) {
       if (searches[i].isEmpty) {
         return {'routeStatus': 'failed', 'routeMessage': 'مقصد ' + (i + 1).toString() + ' در نشان پیدا نشد.'};
@@ -270,20 +286,42 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
         return {'routeStatus': 'failed', 'routeMessage': 'مختصات مقصد ' + (i + 1).toString() + ' معتبر نیست.'};
       }
       final point = GeoPoint((loc['y'] as num).toDouble(), (loc['x'] as num).toDouble());
-      stops.add(point);
-      stopDetails.add({'name': destinationTexts[i], 'lat': point.latitude, 'lng': point.longitude});
+      final directRoute = await NeshanService.getRoute(
+        originLat: originPoint.latitude, originLng: originPoint.longitude,
+        destLat: point.latitude, destLng: point.longitude,
+      ).timeout(const Duration(seconds: 10));
+      if (directRoute == null || directRoute.distanceMeters <= 0 ||
+          directRoute.durationSeconds <= 0 || directRoute.polylinePoints.length < 2) {
+        return {'routeStatus': 'failed', 'routeMessage': 'فاصله واقعی مقصد ' + (i + 1).toString() + ' از مبدأ در نشان محاسبه نشد.'};
+      }
+      rankingRoutes[i] = directRoute;
+      candidates.add(DestinationCandidate(
+        name: destinationTexts[i],
+        latitude: point.latitude,
+        longitude: point.longitude,
+        distanceFromOriginMeters: directRoute.distanceMeters,
+        originalIndex: i,
+      ));
     }
+    final orderedDestinations = DestinationOrderingService.farthestFirst(candidates);
+    final orderedDestinationTexts = orderedDestinations.map((item) => item.name).toList();
+    final stops = orderedDestinations.map((item) => GeoPoint(item.latitude, item.longitude)).toList();
+    final stopDetails = orderedDestinations.asMap().entries.map((entry) => {
+      'order': entry.key + 1,
+      'name': entry.value.name,
+      'lat': entry.value.latitude,
+      'lng': entry.value.longitude,
+      'distanceFromOriginKm': entry.value.distanceFromOriginMeters / 1000,
+    }).toList();
 
-    final pickupFuture = rider == null ? Future<NeshanRoute?>.value(null) :
-      NeshanService.getRoute(originLat: rider.latitude, originLng: rider.longitude,
-        destLat: originPoint.latitude, destLng: originPoint.longitude)
-        .timeout(const Duration(seconds: 10));
     final legs = <NeshanRoute>[];
     var from = originPoint;
     for (var i = 0; i < stops.length; i++) {
       final to = stops[i];
-      final leg = await NeshanService.getRoute(originLat: from.latitude, originLng: from.longitude,
-        destLat: to.latitude, destLng: to.longitude).timeout(const Duration(seconds: 10));
+      final leg = i == 0
+          ? rankingRoutes[orderedDestinations[i].originalIndex]
+          : await NeshanService.getRoute(originLat: from.latitude, originLng: from.longitude,
+              destLat: to.latitude, destLng: to.longitude).timeout(const Duration(seconds: 10));
       if (leg == null || leg.durationSeconds <= 0 || leg.distanceMeters <= 0 ||
           leg.polylinePoints.length < 2) {
         return {'routeStatus': 'failed', 'routeMessage': 'مسیریابی توقف ' + (i + 1).toString() + ' ناموفق بود؛ همه مقصدها حفظ شدند.'};
@@ -306,10 +344,10 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
     final pickupKm = pickup != null && pickup.distanceMeters > 0 ? pickup.distanceMeters / 1000 : null;
     final last = stops.last;
     await AppSettingsService.setCurrentTripDestination(
-      destinationText: destinationTexts.last, lat: last.latitude, lng: last.longitude);
+      destinationText: orderedDestinationTexts.last, lat: last.latitude, lng: last.longitude);
     return {
       'routeStatus': pickupMinutes != null && pickupKm != null ? 'ready' : 'partial',
-      'routeMessage': 'مسیر ' + stops.length.toString() + ' مقصد به ترتیب محاسبه شد.',
+      'routeMessage': 'مقصدها بر اساس فاصله واقعی مسیر از مبدأ، از دورترین به نزدیک‌ترین مرتب شدند.',
       'pickupEtaMinutes': pickupMinutes, 'pickupDistanceKm': pickupKm,
       'deliveryEtaMinutes': seconds / 60, 'deliveryDistanceKm': meters / 1000,
       'etaMinutes': pickupMinutes == null ? null : pickupMinutes + seconds / 60,
@@ -319,7 +357,7 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
         [originPoint.latitude, originPoint.longitude],
         ...stops.map((p) => [p.latitude, p.longitude]),
       ],
-      'destinationStops': stopDetails,
+      'orderedDestinations': orderedDestinationTexts,\n      'destinationStops': stopDetails,
       'destinationLat': last.latitude, 'destinationLng': last.longitude,
     };
   } catch (error, stackTrace) {
