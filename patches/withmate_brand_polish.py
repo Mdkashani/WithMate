@@ -51,7 +51,7 @@ class WithMateLogo extends StatelessWidget {
         Text(
           'WithMate',
           style: TextStyle(
-            color: AppColors.textPrimaryDark,
+            color: Theme.of(context).colorScheme.onSurface,
             fontSize: compact ? 13 : 20,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.35,
