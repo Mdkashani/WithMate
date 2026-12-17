@@ -46,6 +46,13 @@ addition = r"""
           .compareTo((b['order'] as num?)?.toInt() ?? 0));
   }
 
+  static Future<void> clearCurrentTripRoute() async {
+    await _box.delete('currentTripOriginLat');
+    await _box.delete('currentTripOriginLng');
+    await _box.delete('currentTripStops');
+    await _box.put('currentTripUpdatedAt', DateTime.now().toIso8601String());
+  }
+
   static String get vehicleName => _box.get('vehicleName', defaultValue: '') as String;
   static double get fuelConsumptionLPer100Km =>
       (_box.get('fuelConsumptionLPer100Km', defaultValue: 2.5) as num).toDouble();
@@ -159,6 +166,19 @@ if new not in main:
     if old not in main: raise SystemExit("Multi-stop persistence anchor missing in lib/main.dart")
     main_path.write_text(main.replace(old, new, 1), encoding="utf-8")
 
+# Clear stale route data when a new offer starts, and retain legacy single-stop routes.
+edit("lib/main.dart",
+     """  TripSessionService.instance.beginDirectOffer(
+    originText: origin,
+    fareText: fare,
+  );""",
+     """  TripSessionService.instance.beginDirectOffer(
+    originText: origin,
+    fareText: fare,
+  );
+  await AppSettingsService.clearCurrentTripRoute();""",
+     "clear previous order route")
+
 map_source = r"""import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
@@ -206,7 +226,13 @@ class _MapScreenState extends State<MapScreen> {
     final gps = await LocationService.getCurrentPosition();
     final manual = AppSettingsService.manualCityCoords();
     final center = stored ?? (gps != null ? GeoPoint(gps.latitude, gps.longitude) : manual);
-    final stops = AppSettingsService.currentTripStops();
+    final storedStops = AppSettingsService.currentTripStops();
+    final legacyDestination = AppSettingsService.currentTripDestination();
+    final stops = storedStops.isNotEmpty ? storedStops :
+        (legacyDestination == null ? <Map<String, dynamic>>[] : [
+          {'order': 1, 'name': AppSettingsService.currentTripDestinationText() ?? 'مقصد',
+           'lat': legacyDestination.latitude, 'lng': legacyDestination.longitude},
+        ]);
     if (center == null) {
       if (!mounted) return;
       setState(() {
