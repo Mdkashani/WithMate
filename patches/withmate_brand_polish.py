@@ -190,6 +190,13 @@ replace_once(
     "neutral idle bubble and soft elevation",
 )
 replace_once(
+    "lib/overlay/profitability_overlay.dart",
+    "Container(width: 42, height: 42, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF00BAA9), Color(0xFF0D1B2A), Color(0xFFFFC107)])), child: const Center(child: Text('W', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)))),",
+    "const WithMateLogo(size: 42),",
+    "expanded overlay panel brand mark",
+)
+
+replace_once(
     "lib/screens/dashboard_screen.dart",
     "import '../widgets/shift_action_button.dart';",
     "import '../widgets/shift_action_button.dart';\nimport '../widgets/withmate_logo.dart';",
