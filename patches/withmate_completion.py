@@ -129,7 +129,7 @@ edit("lib/services/trip_session_service.dart",
      "totalDistanceKm: totalDistanceKm,", "reuse total distance")
 
 # The preceding CI patch creates this calculator before this script runs.
-if (root.joinpath("lib/services/trip_offer_calculator.dart").exists():
+if root.joinpath("lib/services/trip_offer_calculator.dart").exists():
     edit("lib/services/trip_offer_calculator.dart", "import 'ranking_service.dart';",
          "import 'ranking_service.dart';\nimport 'app_settings_service.dart';", "direct offer cost import")
     edit("lib/services/trip_offer_calculator.dart",
