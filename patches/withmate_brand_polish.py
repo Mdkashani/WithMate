@@ -176,12 +176,13 @@ replace_once(
     "import '../utils/constants.dart';\nimport '../widgets/withmate_logo.dart';",
     "overlay logo import",
 )
-replace_once(
-    "lib/overlay/profitability_overlay.dart",
-    "              if (rank != null)\n                MedalWidget(rank: rank!, size: 20)\n              else\n                Icon(isGood ? Icons.thumb_up : Icons.thumb_down,",
-    "              const WithMateLogo(size: 22),\n              if (rank != null)\n                MedalWidget(rank: rank!, size: 20)\n              else\n                Icon(isGood ? Icons.thumb_up : Icons.thumb_down,",
-    "overlay bubble brand mark",
-)
+overlay_path = root / "lib/overlay/profitability_overlay.dart"
+overlay_source = overlay_path.read_text(encoding="utf-8")
+if "const WithMateLogo(size: 22)" not in overlay_source:
+    bubble_start = overlay_source.index("class _ProfitabilityBubble")
+    children_at = overlay_source.index("children: [", bubble_start) + len("children: [")
+    overlay_source = overlay_source[:children_at] + "\n              const WithMateLogo(size: 22)," + overlay_source[children_at:]
+overlay_path.write_text(overlay_source, encoding="utf-8")
 replace_once(
     "lib/overlay/profitability_overlay.dart",
     "border: Border.all(color: isGood ? AppColors.successGreen : AppColors.errorRed, width: 2),",
