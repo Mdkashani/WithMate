@@ -64,6 +64,48 @@ test_file = root / "test/trip_stop_parser_test.dart"
 test_file.parent.mkdir(parents=True, exist_ok=True)
 test_file.write_text(test, encoding="utf-8")
 
+ordering_test = """import 'package:flutter_test/flutter_test.dart';
+import 'package:withmate/services/destination_ordering_service.dart';
+
+void main() {
+  group('DestinationOrderingService', () {
+    test('orders destinations from farthest to nearest from origin', () {
+      const originLatitude = 35.6892;
+      const originLongitude = 51.3890;
+      const destinations = [
+        DestinationCoordinate(name: 'near', latitude: 35.6902, longitude: 51.3890),
+        DestinationCoordinate(name: 'far', latitude: 35.7392, longitude: 51.3890),
+        DestinationCoordinate(name: 'middle', latitude: 35.7092, longitude: 51.3890),
+      ];
+
+      final ordered = DestinationOrderingService.farthestFirst(
+        originLatitude: originLatitude,
+        originLongitude: originLongitude,
+        destinations: destinations,
+      );
+
+      expect(ordered.map((item) => item.name).toList(), ['far', 'middle', 'near']);
+    });
+
+    test('keeps original order when distances are equal', () {
+      const destinations = [
+        DestinationCoordinate(name: 'west', latitude: 0, longitude: -1),
+        DestinationCoordinate(name: 'east', latitude: 0, longitude: 1),
+      ];
+
+      final ordered = DestinationOrderingService.farthestFirst(
+        originLatitude: 0,
+        originLongitude: 0,
+        destinations: destinations,
+      );
+
+      expect(ordered.map((item) => item.name).toList(), ['west', 'east']);
+    });
+  });
+}
+"""
+(root / "test/destination_ordering_service_test.dart").write_text(ordering_test, encoding="utf-8")
+
 template_file = root / "lib/services/template_learning_service.dart"
 template = template_file.read_text(encoding="utf-8")
 template = replace_once(template,

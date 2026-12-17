@@ -11,8 +11,7 @@ class MultiStopLocationGuardTests(unittest.TestCase):
         self.assertNotIn("const GeoPoint(35.6892, 51.3890)", result)
 
     def test_guard_patch_is_idempotent(self):
-        source = """  final center = rider ?? AppSettingsService.manualCityCoords() ??
-      const GeoPoint(35.6892, 51.3890);"""
+        source = """  final center = rider ?? AppSettingsService.manualCityCoords() ?? const GeoPoint(35.6892, 51.3890);"""
         once = patch_route_center(source)
         self.assertEqual(once, patch_route_center(once))
 
