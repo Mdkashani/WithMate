@@ -90,6 +90,9 @@ jobs:
       - name: Apply multi-destination selection and route-map fixes
         run: python3 patches/withmate_multi_stop.py "$PROJECT_DIR"
 
+      - name: Apply WithMate visual design system
+        run: python3 patches/withmate_visual_refresh.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
