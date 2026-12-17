@@ -261,7 +261,8 @@ if splash.exists():
     content = content.replace("backgroundColor: AppColors.darkNavy,", "backgroundColor: AppColors.darkBackground,", 1)
     splash.write_text(content, encoding="utf-8")
 
-test_source = r'''import 'package:flutter_test/flutter_test.dart';
+test_source = r'''import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:withmate/utils/constants.dart';
 
 void main() {
