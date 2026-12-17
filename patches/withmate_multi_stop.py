@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+import re
 from multi_stop_location_guard import patch_route_center
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
@@ -63,6 +64,78 @@ void main() {
 test_file = root / "test/trip_stop_parser_test.dart"
 test_file.parent.mkdir(parents=True, exist_ok=True)
 test_file.write_text(test, encoding="utf-8")
+
+offer_draft = r"""import 'trip_stop_parser.dart';
+
+class OfferDraft {
+  final String? package;
+  final String? origin;
+  final List<String> destinations;
+  final String? fare;
+  const OfferDraft({this.package, this.origin, this.destinations = const [], this.fare});
+  factory OfferDraft.empty() => const OfferDraft();
+
+  OfferDraft merge(Map<String, dynamic> data) {
+    final rawStops = data['destinations'];
+    final incoming = rawStops is List
+        ? rawStops.whereType<String>().toList()
+        : TripStopParser.parse(data['destination'] as String?);
+    final unique = <String>[];
+    for (final stop in incoming) {
+      final value = stop.trim();
+      if (value.isNotEmpty && !unique.contains(value)) unique.add(value);
+    }
+    return OfferDraft(
+      package: _text(data['package']) ?? package,
+      origin: _text(data['origin']) ?? origin,
+      destinations: unique.isNotEmpty ? unique : destinations,
+      fare: _text(data['fare']) ?? fare,
+    );
+  }
+
+  String? get destinationText => destinations.isEmpty ? null : destinations.join(' ← ');
+  bool get isComplete => _text(origin) != null && destinations.isNotEmpty && _text(fare) != null;
+  static String? _text(Object? value) {
+    if (value is! String || value.trim().isEmpty) return null;
+    return value.trim();
+  }
+}
+"""
+(root / "lib/services/offer_draft.dart").write_text(offer_draft, encoding="utf-8")
+
+offer_draft_test = """import 'package:flutter_test/flutter_test.dart';
+import 'package:withmate/services/offer_draft.dart';
+
+void main() {
+  group('OfferDraft', () {
+    test('preserves selected origin while stops and fare arrive later', () {
+      var draft = OfferDraft.empty().merge({'package': 'courier.app', 'origin': 'مبدأ سفارش'});
+      draft = draft.merge({'destinations': ['مقصد اول', 'مقصد دوم']});
+      draft = draft.merge({'fare': '۲۵۰۰۰۰'});
+      expect(draft.origin, 'مبدأ سفارش');
+      expect(draft.destinations, ['مقصد اول', 'مقصد دوم']);
+      expect(draft.destinationText, 'مقصد اول ← مقصد دوم');
+      expect(draft.isComplete, isTrue);
+    });
+    test('empty later values do not erase selected origin or stops', () {
+      final draft = OfferDraft.empty().merge({'origin': 'مبدأ'})
+          .merge({'destinations': ['الف', 'ب']})
+          .merge({'origin': '', 'destinations': [], 'fare': '100000'});
+      expect(draft.origin, 'مبدأ');
+      expect(draft.destinations, ['الف', 'ب']);
+      expect(draft.isComplete, isTrue);
+    });
+    test('reconstructs destinations from combined label', () {
+      final draft = OfferDraft.empty().merge({
+        'origin': 'مبدأ', 'destination': 'الف ← ب', 'fare': '100000',
+      });
+      expect(draft.destinations, ['الف', 'ب']);
+      expect(draft.isComplete, isTrue);
+    });
+  });
+}
+"""
+(root / "test/offer_draft_test.dart").write_text(offer_draft_test, encoding="utf-8")
 
 ordering_service = r"""class DestinationCandidate {
   final String name;
@@ -176,6 +249,13 @@ if "services/destination_ordering_service.dart" not in main:
         1,
     )
 
+if "services/offer_draft.dart" not in main:
+    main = main.replace(
+        "import 'services/destination_ordering_service.dart';",
+        "import 'services/destination_ordering_service.dart';\nimport 'services/offer_draft.dart';\n\nOfferDraft? _pendingOfferDraft;",
+        1,
+    )
+
 main = main.replace(
 """      await _processOffer(
         appPackage: appPackage,
@@ -196,6 +276,39 @@ main = main.replace(
 """          destination: data['destination'] as String?,
           destinations: (data['destinations'] as List?)?.whereType<String>().toList(),
           fare: data['fare'] as String?,""", 1)
+
+confirmed_pattern = r"(?m)^[ \t]*case 'confirmedOffer':[ \t]*\n[ \t]*_processOffer\((?:.|\n)*?\);[ \t]*\n[ \t]*break;"
+confirmed_replacement = """      case 'offerDraft':
+        _pendingOfferDraft = (_pendingOfferDraft ?? OfferDraft.empty())
+            .merge(Map<String, dynamic>.from(data as Map));
+        break;
+      case 'confirmedOffer':
+        final draft = (_pendingOfferDraft ?? OfferDraft.empty())
+            .merge(Map<String, dynamic>.from(data as Map));
+        _pendingOfferDraft = null;
+        _processOffer(
+          appPackage: draft.package ?? 'unknown',
+          origin: draft.origin,
+          destination: draft.destinationText,
+          destinations: draft.destinations,
+          fare: draft.fare,
+        ).catchError((Object error, StackTrace stackTrace) {
+          debugPrint('WithMate confirmed offer pipeline failed: $error');
+          debugPrintStack(stackTrace: stackTrace);
+          FlutterOverlayWindow.shareData({
+            'type': 'tripFields',
+            'origin': draft.origin,
+            'destination': draft.destinationText,
+            'destinations': draft.destinations,
+            'fare': draft.fare,
+            'routeStatus': 'failed',
+            'routeMessage': 'پردازش سفارش با خطا متوقف شد؛ لطفاً دوباره تلاش کنید.',
+          });
+        });
+        break;"""
+if not re.search(confirmed_pattern, main):
+    raise SystemExit("Confirmed offer switch case not found for safe draft merge")
+main = re.sub(confirmed_pattern, lambda _: confirmed_replacement, main, count=1)
 
 start = main.find("Future<void> _processOffer({")
 end = main.find("\nclass WithMateApp", start)
@@ -238,7 +351,7 @@ process = patch_route_center(r"""Future<void> _processOffer({
 
   Map<String, dynamic> routeInfo;
   try {
-    routeInfo = await _resolveRoute(origin, stops).timeout(const Duration(seconds: 45));
+    routeInfo = await _resolveRoute(origin, stops).timeout(Duration(seconds: 30 + stops.length * 12));
   } catch (error, stackTrace) {
     debugPrint('WithMate route timeout/error: $error');
     debugPrintStack(stackTrace: stackTrace);
@@ -320,6 +433,20 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
       destinationPoints.add(GeoPoint((loc['y'] as num).toDouble(), (loc['x'] as num).toDouble()));
     }
 
+    // Persist selected origin and geocoded stops before any route API calls.
+    // A later routing failure must not erase the user's confirmed selections.
+    await AppSettingsService.setCurrentTripStops(
+      originLat: originPoint.latitude,
+      originLng: originPoint.longitude,
+      stops: destinationPoints.asMap().entries.map((entry) => {
+        'order': entry.key + 1,
+        'name': destinationTexts[entry.key],
+        'lat': entry.value.latitude,
+        'lng': entry.value.longitude,
+        'distanceFromOriginKm': 0.0,
+      }).toList(),
+    );
+
     // Rank all origin-to-stop road distances concurrently; reuse the first leg.
     final rankingResults = await Future.wait(destinationPoints.map((point) =>
       NeshanService.getRoute(
@@ -387,7 +514,11 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
       destinationText: orderedDestinationTexts.last, lat: last.latitude, lng: last.longitude);
     return {
       'routeStatus': pickupMinutes != null && pickupKm != null ? 'ready' : 'partial',
-      'routeMessage': 'مقصدها بر اساس فاصله واقعی مسیر از مبدأ، از دورترین به نزدیک‌ترین مرتب شدند.',
+      'deliveryRouteReady': points.length >= 2,
+      'pickupLocationReady': pickupMinutes != null && pickupKm != null,
+      'routeMessage': pickupMinutes != null && pickupKm != null
+          ? 'مسیر همه مقصدها محاسبه شد و بر اساس فاصله واقعی مرتب شدند.'
+          : 'مسیر همه مقصدها ذخیره و برای نمایش روی نقشه آماده است؛ برای محاسبه زمان رسیدن پیک، دسترسی موقعیت مکانی را فعال کنید.',
       'pickupEtaMinutes': pickupMinutes, 'pickupDistanceKm': pickupKm,
       'deliveryEtaMinutes': seconds / 60, 'deliveryDistanceKm': meters / 1000,
       'etaMinutes': pickupMinutes == null ? null : pickupMinutes + seconds / 60,
@@ -445,39 +576,43 @@ if confirm_start < 0 or confirm_end < 0:
 new_confirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
     final value = block.text.trim();
     if (value.isEmpty) return;
+    final field = _confirmField;
+    final package = _confirmPackage ?? 'unknown';
     final xRatio = (block.left + block.right) / 2 / screenSize.width;
     final yRatio = (block.top + block.bottom) / 2 / screenSize.height;
-    final firstDestination = _confirmField != 'destination' || _selectedDestinations.isEmpty;
-    if (firstDestination) {
-      await _templateLearning.confirmField(
-        appPackage: _confirmPackage!, fieldType: _confirmField,
-        xRatio: xRatio, yRatio: yRatio,
-      );
-      FlutterOverlayWindow.shareData({
-        'type': 'templateFieldConfirmed', 'package': _confirmPackage,
-        'fieldType': _confirmField, 'xRatio': xRatio, 'yRatio': yRatio,
-      });
-    }
-    if (_confirmField == 'origin') {
+    final shouldLearn = field != 'destination' || _selectedDestinations.isEmpty;
+
+    if (field == 'origin') {
       _selectedOfferFields['origin'] = value;
       setState(() => _confirmField = 'destination');
-    } else if (_confirmField == 'destination') {
+      await FlutterOverlayWindow.shareData({
+        'type': 'offerDraft', 'package': package, 'origin': value,
+        'destinations': _selectedDestinations,
+      });
+    } else if (field == 'destination') {
       setState(() {
         if (!_selectedDestinations.contains(value)) _selectedDestinations.add(value);
+      });
+      await FlutterOverlayWindow.shareData({
+        'type': 'offerDraft', 'package': package,
+        'origin': _selectedOfferFields['origin'],
+        'destinations': List<String>.from(_selectedDestinations),
       });
     } else {
       _selectedOfferFields['fare'] = value;
       final stops = List<String>.from(_selectedDestinations);
-      FlutterOverlayWindow.shareData({
-        'type': 'confirmedOffer', 'package': _confirmPackage,
+      final payload = {
+        'package': package,
         'origin': _selectedOfferFields['origin'],
         'destination': stops.join(' ← '),
         'destinations': stops,
-        'fare': _selectedOfferFields['fare'],
-      });
+        'fare': value,
+      };
+      await FlutterOverlayWindow.shareData({'type': 'offerDraft', ...payload});
+      await FlutterOverlayWindow.shareData({'type': 'confirmedOffer', ...payload});
       setState(() {
         _destination = stops.join(' ← ');
-        _fare = _parseNumber(_selectedOfferFields['fare']);
+        _fare = _parseNumber(value);
         _etaMinutes = null;
         _distanceKm = null;
         _rank = null;
@@ -486,13 +621,37 @@ new_confirm = r"""  Future<void> _confirmTap(ExtractedTextBlock block, Size scre
       });
       _setMode(OverlayPanelMode.analysis);
     }
+
+    if (shouldLearn && _confirmPackage != null) {
+      try {
+        await _templateLearning.confirmField(
+          appPackage: _confirmPackage!, fieldType: field,
+          xRatio: xRatio, yRatio: yRatio,
+        );
+        await FlutterOverlayWindow.shareData({
+          'type': 'templateFieldConfirmed', 'package': package,
+          'fieldType': field, 'xRatio': xRatio, 'yRatio': yRatio,
+        });
+      } catch (error, stackTrace) {
+        debugPrint('WithMate template learning skipped: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
   }
 
   void _continueDestinationSelection() {
-    if (_selectedDestinations.isEmpty) return;
+    final origin = _selectedOfferFields['origin']?.trim();
+    if (origin == null || origin.isEmpty || _selectedDestinations.isEmpty) {
+      setState(() => _confirmField = origin == null || origin.isEmpty ? 'origin' : 'destination');
+      return;
+    }
     setState(() {
       _selectedOfferFields['destination'] = _selectedDestinations.join(' ← ');
       _confirmField = 'fare';
+    });
+    FlutterOverlayWindow.shareData({
+      'type': 'offerDraft', 'package': _confirmPackage ?? 'unknown',
+      'origin': origin, 'destinations': List<String>.from(_selectedDestinations),
     });
   }
 
