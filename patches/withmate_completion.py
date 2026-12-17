@@ -175,9 +175,19 @@ if new not in main:
 # Clear stale route data when a new offer starts, and retain legacy single-stop routes.
 edit("lib/main.dart",
      """  TripSessionService.instance.beginDirectOffer(originText: origin, fareText: fare);""",
-     """  TripSessionService.instance.beginDirectOffer(originText: origin, fareText: fare);
-  await AppSettingsService.clearCurrentTripRoute();""",
-     "clear previous order route")
+     """  try {
+    TripSessionService.instance.beginDirectOffer(originText: origin, fareText: fare);
+  } catch (error, stackTrace) {
+    debugPrint('WithMate beginDirectOffer failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+  try {
+    await AppSettingsService.clearCurrentTripRoute();
+  } catch (error, stackTrace) {
+    debugPrint('WithMate previous route cleanup skipped: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }""",
+     "guard session setup and route cleanup")
 
 map_source = r"""import 'dart:async';
 import 'package:flutter/material.dart';
