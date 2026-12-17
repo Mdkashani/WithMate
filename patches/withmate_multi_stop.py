@@ -397,7 +397,8 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
         [originPoint.latitude, originPoint.longitude],
         ...stops.map((p) => [p.latitude, p.longitude]),
       ],
-      'orderedDestinations': orderedDestinationTexts,\n      'destinationStops': stopDetails,
+      'orderedDestinations': orderedDestinationTexts,
+      'destinationStops': stopDetails,
       'destinationLat': last.latitude, 'destinationLng': last.longitude,
     };
   } catch (error, stackTrace) {
