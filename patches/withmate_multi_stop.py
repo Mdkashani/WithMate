@@ -21,6 +21,7 @@ parser = r"""class TripStopParser {
         .replaceAll('؛', '\n')
         .replaceAll(';', '\n')
         .replaceAll('→', '\n')
+        .replaceAll('←', '\n')
         .replaceAll('\r', '\n');
     final seen = <String>{};
     final result = <String>[];
