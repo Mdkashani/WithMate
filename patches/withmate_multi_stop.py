@@ -64,42 +64,76 @@ test_file = root / "test/trip_stop_parser_test.dart"
 test_file.parent.mkdir(parents=True, exist_ok=True)
 test_file.write_text(test, encoding="utf-8")
 
+ordering_service = r"""class DestinationCandidate {
+  final String name;
+  final double latitude;
+  final double longitude;
+  final double distanceFromOriginMeters;
+  final int originalIndex;
+
+  const DestinationCandidate({
+    required this.name,
+    required this.latitude,
+    required this.longitude,
+    required this.distanceFromOriginMeters,
+    required this.originalIndex,
+  });
+}
+
+class DestinationOrderingService {
+  /// Orders stops by their real road-route distance from the order origin.
+  /// Ties preserve the source order to make the result deterministic.
+  static List<DestinationCandidate> farthestFirst(
+    Iterable<DestinationCandidate> destinations,
+  ) {
+    final ordered = destinations.toList();
+    ordered.sort((a, b) {
+      final byDistance = b.distanceFromOriginMeters.compareTo(a.distanceFromOriginMeters);
+      return byDistance != 0 ? byDistance : a.originalIndex.compareTo(b.originalIndex);
+    });
+    return List<DestinationCandidate>.unmodifiable(ordered);
+  }
+}
+"""
+service_file = root / "lib/services/destination_ordering_service.dart"
+service_file.parent.mkdir(parents=True, exist_ok=True)
+service_file.write_text(ordering_service, encoding="utf-8")
+
 ordering_test = """import 'package:flutter_test/flutter_test.dart';
 import 'package:withmate/services/destination_ordering_service.dart';
 
 void main() {
   group('DestinationOrderingService', () {
-    test('orders destinations from farthest to nearest from origin', () {
-      const originLatitude = 35.6892;
-      const originLongitude = 51.3890;
+    test('orders destinations by actual route distance, farthest first', () {
       const destinations = [
-        DestinationCoordinate(name: 'near', latitude: 35.6902, longitude: 51.3890),
-        DestinationCoordinate(name: 'far', latitude: 35.7392, longitude: 51.3890),
-        DestinationCoordinate(name: 'middle', latitude: 35.7092, longitude: 51.3890),
+        DestinationCandidate(name: 'near', latitude: 35.6902, longitude: 51.3890,
+          distanceFromOriginMeters: 1100, originalIndex: 0),
+        DestinationCandidate(name: 'far', latitude: 35.7392, longitude: 51.3890,
+          distanceFromOriginMeters: 9500, originalIndex: 1),
+        DestinationCandidate(name: 'middle', latitude: 35.7092, longitude: 51.3890,
+          distanceFromOriginMeters: 4200, originalIndex: 2),
       ];
 
-      final ordered = DestinationOrderingService.farthestFirst(
-        originLatitude: originLatitude,
-        originLongitude: originLongitude,
-        destinations: destinations,
-      );
+      final ordered = DestinationOrderingService.farthestFirst(destinations);
 
       expect(ordered.map((item) => item.name).toList(), ['far', 'middle', 'near']);
     });
 
-    test('keeps original order when distances are equal', () {
+    test('keeps original order when route distances are equal', () {
       const destinations = [
-        DestinationCoordinate(name: 'west', latitude: 0, longitude: -1),
-        DestinationCoordinate(name: 'east', latitude: 0, longitude: 1),
+        DestinationCandidate(name: 'first', latitude: 0, longitude: 0,
+          distanceFromOriginMeters: 1000, originalIndex: 0),
+        DestinationCandidate(name: 'second', latitude: 0, longitude: 0,
+          distanceFromOriginMeters: 1000, originalIndex: 1),
       ];
 
-      final ordered = DestinationOrderingService.farthestFirst(
-        originLatitude: 0,
-        originLongitude: 0,
-        destinations: destinations,
-      );
+      final ordered = DestinationOrderingService.farthestFirst(destinations);
 
-      expect(ordered.map((item) => item.name).toList(), ['west', 'east']);
+      expect(ordered.map((item) => item.name).toList(), ['first', 'second']);
+    });
+
+    test('returns an empty list for no destinations', () {
+      expect(DestinationOrderingService.farthestFirst(const []), isEmpty);
     });
   });
 }
@@ -138,7 +172,7 @@ if "services/trip_stop_parser.dart" not in main:
 if "services/destination_ordering_service.dart" not in main:
     main = main.replace(
         "import 'services/trip_stop_parser.dart';",
-        "import 'services/trip_stop_parser.dart';\\nimport 'services/destination_ordering_service.dart';",
+        "import 'services/trip_stop_parser.dart';\nimport 'services/destination_ordering_service.dart';",
         1,
     )
 
