@@ -182,6 +182,18 @@ replace_once(
     "              const WithMateLogo(size: 22),\n              if (rank != null)\n                MedalWidget(rank: rank!, size: 20)\n              else\n                Icon(isGood ? Icons.thumb_up : Icons.thumb_down,",
     "overlay bubble brand mark",
 )
+replace_once(
+    "lib/overlay/profitability_overlay.dart",
+    "border: Border.all(color: isGood ? AppColors.successGreen : AppColors.errorRed, width: 2),",
+    "border: Border.all(\n        color: !hasData ? AppColors.primaryTeal : (isGood ? AppColors.successGreen : AppColors.errorRed),\n        width: 1.5,\n      ),\n      boxShadow: [\n        BoxShadow(color: AppColors.primaryTeal.withOpacity(0.16), blurRadius: 14, spreadRadius: 1),\n      ],",
+    "neutral idle bubble and soft elevation",
+)
+replace_once(
+    "lib/overlay/profitability_overlay.dart",
+    "              if (rank != null)\n                MedalWidget(rank: rank!, size: 20)\n              else\n                Icon(isGood ? Icons.thumb_up : Icons.thumb_down,\n                    color: isGood ? AppColors.successGreen : AppColors.errorRed, size: 16),",
+    "              if (rank != null)\n                MedalWidget(rank: rank!, size: 20)\n              else if (hasData)\n                Icon(isGood ? Icons.thumb_up : Icons.thumb_down,\n                    color: isGood ? AppColors.successGreen : AppColors.errorRed, size: 16)\n              else\n                const Icon(Icons.more_horiz, color: AppColors.primaryTeal, size: 18),",
+    "idle bubble must not imply a rejected offer",
+)
 
 replace_once(
     "lib/screens/dashboard_screen.dart",
