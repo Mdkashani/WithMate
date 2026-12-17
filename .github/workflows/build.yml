@@ -145,6 +145,14 @@ jobs:
           rm -rf android/app/src/main/java/com/withmate/withmate || true
           ls android/app/src/main/kotlin/com/withmate/app/
 
+      - name: Apply WithMate logo and brand polish
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          python3 ../patches/withmate_brand_polish.py .
+          python3 -m py_compile ../patches/withmate_brand_polish.py
+          test -s lib/widgets/withmate_logo.dart
+          test -s android/app/src/main/res/drawable/ic_withmate_launcher.xml
+          grep -q 'ic_withmate_launcher' android/app/src/main/AndroidManifest.xml
       - name: Get Vazirmatn font (or drop the font entry if download fails)
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
