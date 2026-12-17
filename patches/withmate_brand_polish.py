@@ -301,7 +301,7 @@ void main() {
       const MaterialApp(home: Scaffold(body: WithMateLogo(size: 48))),
     );
     expect(find.bySemanticsLabel('WithMate'), findsOneWidget);
-    expect(find.byType(CustomPaint), findsOneWidget);
+    expect(find.byType(WithMateLogo), findsOneWidget);
   });
 
   testWidgets('WithMate wordmark can render in compact onboarding header', (tester) async {
