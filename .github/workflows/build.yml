@@ -84,6 +84,9 @@ jobs:
           python3 -m unittest discover -s patches -p 'test_runtime_integrity.py' -v
           python3 patches/withmate_runtime_integrity.py "$PROJECT_DIR"
 
+      - name: Regression test for multi-stop location fallback
+        run: python3 -m unittest discover -s patches -p 'test_multi_stop.py' -v
+
       - name: Apply multi-destination selection and route-map fixes
         run: python3 patches/withmate_multi_stop.py "$PROJECT_DIR"
 
