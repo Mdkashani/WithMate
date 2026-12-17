@@ -94,7 +94,9 @@ jobs:
         run: python3 patches/withmate_visual_refresh.py "$PROJECT_DIR"
 
       - name: Apply full-screen multi-stop map and motorcycle cost model
-        run: python3 patches/withmate_completion.py "$PROJECT_DIR"
+        run: |
+          python3 -m py_compile patches/withmate_completion.py
+          python3 patches/withmate_completion.py "$PROJECT_DIR"
 
       - uses: actions/setup-java@v4
         with:
