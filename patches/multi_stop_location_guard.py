@@ -1,6 +1,5 @@
 def patch_route_center(source):
-    old = """  final center = rider ?? AppSettingsService.manualCityCoords() ??
-      const GeoPoint(35.6892, 51.3890);"""
+    old = """  final center = rider ?? AppSettingsService.manualCityCoords() ?? const GeoPoint(35.6892, 51.3890);"""
     new = """  final center = rider ?? AppSettingsService.manualCityCoords();
   if (center == null) {
     return {
