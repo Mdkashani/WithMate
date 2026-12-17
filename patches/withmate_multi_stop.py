@@ -252,7 +252,7 @@ if "services/destination_ordering_service.dart" not in main:
 if "services/offer_draft.dart" not in main:
     main = main.replace(
         "import 'services/destination_ordering_service.dart';",
-        "import 'services/destination_ordering_service.dart';\nimport 'services/offer_draft.dart';\n\nOfferDraft? _pendingOfferDraft;",
+        "import 'services/destination_ordering_service.dart';\nimport 'services/offer_draft.dart';",
         1,
     )
 
@@ -555,6 +555,8 @@ Future<Map<String, dynamic>> _resolveRoute(String? originText, List<String> dest
 }
 """)
 main = main[:start] + process + main[end:]
+if "OfferDraft? _pendingOfferDraft;" not in main:
+    main = main.replace("\nclass WithMateApp", "\nOfferDraft? _pendingOfferDraft;\n\nclass WithMateApp", 1)
 main_file.write_text(main, encoding="utf-8")
 
 overlay_file = root / "lib/overlay/profitability_overlay.dart"
