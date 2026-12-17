@@ -168,14 +168,8 @@ if new not in main:
 
 # Clear stale route data when a new offer starts, and retain legacy single-stop routes.
 edit("lib/main.dart",
-     """  TripSessionService.instance.beginDirectOffer(
-    originText: origin,
-    fareText: fare,
-  );""",
-     """  TripSessionService.instance.beginDirectOffer(
-    originText: origin,
-    fareText: fare,
-  );
+     """  TripSessionService.instance.beginDirectOffer(originText: origin, fareText: fare);""",
+     """  TripSessionService.instance.beginDirectOffer(originText: origin, fareText: fare);
   await AppSettingsService.clearCurrentTripRoute();""",
      "clear previous order route")
 
