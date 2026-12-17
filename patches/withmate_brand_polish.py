@@ -311,7 +311,7 @@ void main() {
       ),
     );
     expect(find.text('WithMate'), findsOneWidget);
-    expect(find.byType(CustomPaint), findsOneWidget);
+    expect(find.byType(WithMateLogo), findsOneWidget);
   });
 }
 '''
