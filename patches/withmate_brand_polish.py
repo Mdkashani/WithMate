@@ -186,7 +186,7 @@ overlay_path.write_text(overlay_source, encoding="utf-8")
 replace_once(
     "lib/overlay/profitability_overlay.dart",
     "border: Border.all(color: hasData && !hasRouteEstimate ? AppColors.accentOrange : isGood ? AppColors.successGreen : AppColors.errorRed, width: 2),",
-    "border: Border.all(\n        color: !hasData ? AppColors.primaryTeal : (!hasRouteEstimate ? AppColors.accentOrange : (isGood ? AppColors.successGreen : AppColors.errorRed)),\n        width: 1.5,\n      ),\n      boxShadow: [\n        BoxShadow(color: AppColors.primaryTeal.withOpacity(0.16), blurRadius: 14, spreadRadius: 1),\n      ],"
+    "border: Border.all(\n        color: !hasData ? AppColors.primaryTeal : (!hasRouteEstimate ? AppColors.accentOrange : (isGood ? AppColors.successGreen : AppColors.errorRed)),\n        width: 1.5,\n      ),\n      boxShadow: [\n        BoxShadow(color: AppColors.primaryTeal.withOpacity(0.16), blurRadius: 14, spreadRadius: 1),\n      ],",
     "neutral idle bubble and soft elevation",
 )
 replace_once(
