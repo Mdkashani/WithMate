@@ -1501,3 +1501,206 @@ replace_once("lib/services/app_settings_service.dart",
 """    if (km <= 0 || !Hive.isBoxOpen(HiveBoxes.appSettings)) return 0.0;""",
 """    if (km <= 0 || !Hive.isBoxOpen(HiveBoxes.appSettings) || !hasVehicleCostProfile) return 0.0;""",
 "do not subtract unconfigured vehicle costs")
+
+
+# Capture only capacity/guarantee values that the official Miare app exposes
+# as text. Pink/gray map colors are not inferred from text-only accessibility.
+replace_once("lib/services/miare_offer_text_parser.dart",
+"""  static bool isAdditionalRouteOffer(Iterable<String> blocks) {""",
+"""  static Map<String, dynamic>? parseAreaCapacity(Iterable<String> blocks) {
+    final raw = blocks.join(' ');
+    final text = normalizeDigits(raw).replaceAll(RegExp(r'\\s+'), ' ');
+    const areas = [
+      'اندرزگو', 'سعادت آباد', 'فاطمی', 'نیاوران', 'ونک', 'دریاچه چیتگر',
+      'پونک', 'شهران', 'فردوس', 'صادقیه', 'عباس آباد', 'استاد معین',
+      'تهرانسر', 'یافت آباد', 'نازی آباد', '۱۷ شهریور', 'شهر ری',
+      'قزوین', 'پیروزی', 'ارتش', 'تهرانپارس', 'پاسداران',
+    ];
+    String? area;
+    for (final candidate in areas) {
+      if (normalizeDigits(text).contains(normalizeDigits(candidate).replaceAll(' ', ''))) {
+        area = candidate;
+        break;
+      }
+    }
+    if (area == null) return null;
+
+    String? status;
+    if (text.contains('ظرفیت آزاد') || text.contains('ظرفیت خالی') || text.contains('قابل رزرو')) {
+      status = 'available';
+    } else if (text.contains('ظرفیت تکمیل') || text.contains('ظرفیت پر') || text.contains('ظرفیت آزاد ندارد')) {
+      status = 'full';
+    }
+    int? amountAfter(String label) {
+      final match = RegExp(label + r'[^0-9]{0,24}([0-9][0-9,]*)').firstMatch(text);
+      if (match == null) return null;
+      return int.tryParse(match.group(1)!.replaceAll(',', ''));
+    }
+    final guarantee = amountAfter('تضمین حداقل درآمد');
+    final bonus = amountAfter('درآمد اضافی');
+    final minimumFare = amountAfter('کمترین هزینه یک سفر');
+    final hours = RegExp(r'([0-2]?[0-9]:[0-5][0-9])\\s*(?:تا|الی|-)\\s*([0-2]?[0-9]:[0-5][0-9])')
+        .allMatches(text).map((m) => '\${m.group(1)}-\${m.group(2)}').toList(growable: false);
+    if (status == null && guarantee == null && bonus == null && minimumFare == null && hours.isEmpty) return null;
+    return {
+      'area': area,
+      if (status != null) 'capacityStatus': status,
+      if (guarantee != null) 'guaranteeIncome': guarantee,
+      if (bonus != null) 'extraIncome': bonus,
+      if (minimumFare != null) 'minimumFare': minimumFare,
+      if (hours.isNotEmpty) 'freeShiftHours': hours,
+    };
+  }
+
+  static bool isAdditionalRouteOffer(Iterable<String> blocks) {""",
+"parse Miare area capacity and guarantees")
+replace_once("lib/services/app_settings_service.dart",
+"""  static List<Map<String, dynamic>> miareOfferHistory() {""",
+"""  static Future<void> recordMiareAreaSnapshot(Map<String, dynamic> snapshot) async {
+    final raw = _box.get('miareAreaCapacitySnapshots');
+    final items = raw is List
+        ? raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList()
+        : <Map<String, dynamic>>[];
+    items.add({...snapshot, 'observedAt': DateTime.now().toIso8601String()});
+    if (items.length > 200) items.removeRange(0, items.length - 200);
+    await _box.put('miareAreaCapacitySnapshots', items);
+  }
+
+  static Map<String, dynamic>? latestMiareAreaSnapshot(String area) {
+    final raw = _box.get('miareAreaCapacitySnapshots');
+    if (raw is! List) return null;
+    for (final item in raw.reversed) {
+      if (item is Map && item['area'] == area) return Map<String, dynamic>.from(item);
+    }
+    return null;
+  }
+
+  static List<Map<String, dynamic>> miareOfferHistory() {""",
+"persist locally observed Miare capacity data")
+replace_once("lib/main.dart",
+"""      final screenTexts = blocks.map((b) => b.text).toList(growable: false);
+      if (MiareOfferTextParser.isAdditionalRouteOffer(screenTexts)) {""",
+"""      final screenTexts = blocks.map((b) => b.text).toList(growable: false);
+      final capacitySnapshot = MiareOfferTextParser.parseAreaCapacity(screenTexts);
+      if (capacitySnapshot != null) {
+        await AppSettingsService.recordMiareAreaSnapshot(capacitySnapshot);
+        await FlutterOverlayWindow.shareData({'type': 'miareAreaCapacity', ...capacitySnapshot});
+      }
+      if (MiareOfferTextParser.isAdditionalRouteOffer(screenTexts)) {""",
+"capture observed Miare area capacity from app text")
+replace_once("lib/screens/daily_questions_screen.dart",
+"""    await FlutterOverlayWindow.shareData({
+      'type': 'dailyWorkArea',
+      'name': _areaController.text.trim(),
+      'lat': workArea.latitude,
+      'lng': workArea.longitude,
+    });""",
+"""    await FlutterOverlayWindow.shareData({
+      'type': 'dailyWorkArea',
+      'name': _areaController.text.trim(),
+      'lat': workArea.latitude,
+      'lng': workArea.longitude,
+    });
+    final capacitySnapshot = AppSettingsService.latestMiareAreaSnapshot(_areaController.text.trim());
+    if (capacitySnapshot != null) {
+      await FlutterOverlayWindow.shareData({'type': 'miareAreaCapacity', ...capacitySnapshot});
+    }""",
+"load last observed Miare capacity for selected area")
+replace_once("test/miare_intelligence_test.dart",
+"""    test('detects Miare additional route proposal', () {""",
+"""    test('parses explicit Miare capacity status and guarantee', () {
+      final snapshot = MiareOfferTextParser.parseAreaCapacity([
+        'منطقه پیروزی', 'ظرفیت آزاد', 'تضمین حداقل درآمد ۲۳۰٬۰۰۰ تومان',
+        'درآمد اضافی ۵۰٬۰۰۰ تومان', 'کمترین هزینه یک سفر ۴۰٬۰۰۰ تومان',
+      ]);
+      expect(snapshot?['area'], 'پیروزی');
+      expect(snapshot?['capacityStatus'], 'available');
+      expect(snapshot?['guaranteeIncome'], 230000);
+      expect(snapshot?['extraIncome'], 50000);
+      expect(snapshot?['minimumFare'], 40000);
+    });
+    test('does not infer capacity from an area name alone', () {
+      expect(MiareOfferTextParser.parseAreaCapacity(['منطقه پیروزی']), isNull);
+    });
+    test('detects Miare additional route proposal', () {""",
+"test Miare area capacity parser")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  String? _workAreaDetectedNeighborhood;""",
+"""  String? _workAreaDetectedNeighborhood;
+  String? _capacityStatus;
+  int? _areaGuaranteeIncome, _areaExtraIncome, _areaMinimumFare;
+  List<String> _freeShiftHours = const [];""",
+"overlay Miare capacity state")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""      case 'additionalRouteDetected':""",
+"""      case 'miareAreaCapacity':
+        setState(() {
+          _capacityStatus = data!['capacityStatus'] as String?;
+          _areaGuaranteeIncome = (data['guaranteeIncome'] as num?)?.toInt();
+          _areaExtraIncome = (data['extraIncome'] as num?)?.toInt();
+          _areaMinimumFare = (data['minimumFare'] as num?)?.toInt();
+          _freeShiftHours = (data['freeShiftHours'] as List?)?.whereType<String>().toList() ?? const [];
+        });
+        break;
+      case 'additionalRouteDetected':""",
+"receive Miare area capacity snapshot")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                    workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,
+                    mapKey: _mapKey,""",
+"""                    workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,
+                    capacityStatus: _capacityStatus,
+                    areaGuaranteeIncome: _areaGuaranteeIncome,
+                    areaExtraIncome: _areaExtraIncome,
+                    areaMinimumFare: _areaMinimumFare,
+                    freeShiftHours: _freeShiftHours,
+                    mapKey: _mapKey,""",
+"pass capacity snapshot to bubble")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final String? workAreaDetectedNeighborhood;
+  final String mapKey;""",
+"""  final String? workAreaDetectedNeighborhood;
+  final String? capacityStatus;
+  final int? areaGuaranteeIncome, areaExtraIncome, areaMinimumFare;
+  final List<String> freeShiftHours;
+  final String mapKey;""",
+"bubble capacity fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    this.workAreaDetectedNeighborhood,
+    this.mapKey = '',""",
+"""    this.workAreaDetectedNeighborhood,
+    this.capacityStatus,
+    this.areaGuaranteeIncome,
+    this.areaExtraIncome,
+    this.areaMinimumFare,
+    this.freeShiftHours = const [],
+    this.mapKey = '',""",
+"bubble capacity constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          if (workAreaMatch == false) ...[""",
+"""          if (capacityStatus != null || areaGuaranteeIncome != null || freeShiftHours.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              'ظرفیت منطقه: \${capacityStatus == 'available' ? 'آزاد' : capacityStatus == 'full' ? 'تکمیل' : 'نامشخص'}',
+              style: TextStyle(
+                color: capacityStatus == 'available' ? AppColors.primaryTeal : AppColors.accentOrange,
+                fontSize: 9, fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (freeShiftHours.isNotEmpty)
+              Text('ساعت‌های آزاد: \${freeShiftHours.join('، ')}',
+                style: const TextStyle(color: Colors.white54, fontSize: 9)),
+            if (areaGuaranteeIncome != null)
+              Text('تضمین: \${areaGuaranteeIncome!.toString()} تومان',
+                style: const TextStyle(color: Colors.white54, fontSize: 9)),
+            if (areaExtraIncome != null)
+              Text('درآمد اضافی: \${areaExtraIncome!.toString()} تومان',
+                style: const TextStyle(color: Colors.white54, fontSize: 9)),
+            if (areaMinimumFare != null)
+              Text('حداقل کرایه: \${areaMinimumFare!.toString()} تومان',
+                style: const TextStyle(color: Colors.white54, fontSize: 9)),
+          ],
+          if (workAreaMatch == false) ...[""",
+"show only explicitly observed Miare capacity information")
+
+print("Added a text-only Miare capacity snapshot; color-only states remain unknown rather than guessed.")
