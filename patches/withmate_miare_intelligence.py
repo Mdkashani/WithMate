@@ -926,12 +926,10 @@ replace_once("lib/overlay/profitability_overlay.dart",
           _workAreaDetectedNeighborhood = data['workAreaDetectedNeighborhood'] as String?;""",
 "receive selected-area GPS check")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""workAreaPolygons: _workAreaPolygons,
-mapKey: _mapKey,""",
+"""workAreaPolygons: _workAreaPolygons,""",
 """                    workAreaPolygons: _workAreaPolygons,
                     workAreaMatch: _workAreaMatch,
-                    workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,
-                    mapKey: _mapKey,""",
+                    workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,""",
 "pass GPS match to mini-map")
 replace_once("lib/overlay/profitability_overlay.dart",
 """  final String? insightBestArea;
