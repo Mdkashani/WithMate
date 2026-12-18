@@ -878,7 +878,7 @@ replace_once("lib/main.dart",
   final orderedDestinationTexts = (routeInfo['orderedDestinations'] as List?)""",
 "add independent selected-area GPS comparison")
 replace_once("lib/main.dart",
-"""/// Resolves every stop in the given order and requests each real Neshan leg.""",
+"""/// Resolve every stop in the given order and request each real Neshan leg.""",
 """Future<Map<String, dynamic>> _evaluateSelectedWorkAreaGps() async {
   final selectedName = AppSettingsService.todayWorkAreaName();
   if (selectedName == null || selectedName.trim().isEmpty) return {};
@@ -1807,3 +1807,13 @@ replace_once("lib/overlay/profitability_overlay.dart",
       _distanceKm = null;
       _rank = null;""",
 "clear countdown state on rejection")
+
+replace_once("lib/services/tehran_geo_service.dart",
+"""  TehranGeoMatch? findAt(double lat, double lng) {""",
+"""  bool isInsideNamedArea(String rawName, double lat, double lng) {
+    final areas = findByName(rawName);
+    return areas.any((area) => area.contains(lat, lng));
+  }
+
+  TehranGeoMatch? findAt(double lat, double lng) {""",
+"check whether GPS lies inside the selected work-area polygon")
