@@ -943,20 +943,28 @@ replace_once("lib/overlay/profitability_overlay.dart",
                     mapKey: _mapKey,""",
 "pass GPS match to mini-map")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""  final List<NeshanPolygon> workAreaPolygons;
-  final String mapKey;""",
-"""  final List<NeshanPolygon> workAreaPolygons;
+"""  final String? insightBestArea;
+  // Always passed from the parent""",
+"""  final String? insightBestArea;
+  final String? workAreaName;
+  final LatLng? workAreaCenter;
+  final List<NeshanPolygon> workAreaPolygons;
   final bool? workAreaMatch;
   final String? workAreaDetectedNeighborhood;
-  final String mapKey;""",
+  final String mapKey;
+  // Always passed from the parent""",
 "bubble GPS match fields")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""    this.workAreaPolygons = const [],
-    this.mapKey = '',""",
-"""    this.workAreaPolygons = const [],
+"""    this.insightBestArea,
+    required this.onReject,""",
+"""    this.insightBestArea,
+    this.workAreaName,
+    this.workAreaCenter,
+    this.workAreaPolygons = const [],
     this.workAreaMatch,
     this.workAreaDetectedNeighborhood,
-    this.mapKey = '',""",
+    this.mapKey = '',
+    required this.onReject,""",
 "bubble GPS match constructor")
 replace_once("lib/overlay/profitability_overlay.dart",
 """          if (hasData) ...[
@@ -1677,26 +1685,6 @@ print("Cleared stale area snapshots and labeled municipal boundaries as a fallba
 
 # Complete the map data path from the overlay state through ExpandedOrderReview
 # into the floating profitability bubble.
-replace_once("lib/overlay/profitability_overlay.dart",
-"""  final String? insightBestArea;
-  // Always passed from the parent""",
-"""  final String? insightBestArea;
-  final String? workAreaName;
-  final LatLng? workAreaCenter;
-  final List<NeshanPolygon> workAreaPolygons;
-  final String mapKey;
-  // Always passed from the parent""",
-"bubble work-area map fields")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""    this.insightBestArea,
-    required this.onReject,""",
-"""    this.insightBestArea,
-    this.workAreaName,
-    this.workAreaCenter,
-    this.workAreaPolygons = const [],
-    this.mapKey = '',
-    required this.onReject,""",
-"bubble work-area map constructor")
 replace_once("lib/overlay/profitability_overlay.dart",
 """  final String? insightBestArea;
 
