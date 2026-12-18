@@ -432,15 +432,16 @@ replace_once("lib/overlay/profitability_overlay.dart",
 """if (hasData && rank == null)""",
 """if (hasData && !offerAccepted && additionalRouteDestination == null && additionalRouteFare == null)""",
 "keep reject available until accepted")
+
 replace_once("test/miare_intelligence_test.dart",
-"""    test('detects Miare additional route proposal', () {""",
+"""    test('reads acceptance countdown', () {""",
 """    test('does not mistake no-free-capacity text for available capacity', () {
       expect(
         MiareOfferTextParser.parseAreaCapacity(['منطقه پیروزی', 'ظرفیت آزاد ندارد'])?['capacityStatus'],
         'full',
       );
     });
-    test('detects Miare additional route proposal', () {""",
+    test('reads acceptance countdown', () {""",
 "test capacity status precedence")
 
 print("Integrated the Miare work-area map, acceptance timer, capacity observations and offer lifecycle into the expanded overlay.");
