@@ -340,52 +340,6 @@ replace_once("lib/screens/daily_questions_screen.dart",
     });""",
 "send daily work area to floating overlay")
 
-replace_once("lib/overlay/profitability_overlay.dart",
-"""  final String? workAreaDetectedNeighborhood;
-  final String mapKey;""",
-"""  final String? workAreaDetectedNeighborhood;
-  final String? capacityStatus;
-  final int? areaGuaranteeIncome, areaExtraIncome, areaMinimumFare;
-  final List<String> freeShiftHours;
-  final String mapKey;""",
-"bubble capacity fields")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""    this.workAreaDetectedNeighborhood,
-    this.mapKey = '',""",
-"""    this.workAreaDetectedNeighborhood,
-    this.capacityStatus,
-    this.areaGuaranteeIncome,
-    this.areaExtraIncome,
-    this.areaMinimumFare,
-    this.freeShiftHours = const [],
-    this.mapKey = '',""",
-"bubble capacity constructor")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""          if (workAreaMatch == false) ...[""",
-"""          if (capacityStatus != null || areaGuaranteeIncome != null || freeShiftHours.isNotEmpty) ...[
-            const SizedBox(height: 3),
-            Text(
-              'ظرفیت منطقه: ' + (capacityStatus == 'available' ? 'آزاد' : capacityStatus == 'full' ? 'تکمیل' : 'نامشخص'),
-              style: TextStyle(
-                color: capacityStatus == 'available' ? AppColors.primaryTeal : AppColors.accentOrange,
-                fontSize: 9, fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (freeShiftHours.isNotEmpty)
-              Text('ساعت‌های آزاد: ' + freeShiftHours.join('، '),
-                style: const TextStyle(color: Colors.white54, fontSize: 9)),
-            if (areaGuaranteeIncome != null)
-              Text('تضمین: ' + areaGuaranteeIncome!.toString() + ' تومان',
-                style: const TextStyle(color: Colors.white54, fontSize: 9)),
-            if (areaExtraIncome != null)
-              Text('درآمد اضافی: ' + areaExtraIncome!.toString() + ' تومان',
-                style: const TextStyle(color: Colors.white54, fontSize: 9)),
-            if (areaMinimumFare != null)
-              Text('حداقل کرایه: ' + areaMinimumFare!.toString() + ' تومان',
-                style: const TextStyle(color: Colors.white54, fontSize: 9)),
-          ],
-          if (workAreaMatch == false) ...[""",
-"show only explicitly observed Miare capacity information")
 
 print("Added a text-only Miare capacity snapshot; color-only states remain unknown rather than guessed.")
 
@@ -424,3 +378,414 @@ replace_once("test/miare_intelligence_test.dart",
 "test full capacity status precedence")
 
 print("Cleared stale area snapshots and labeled municipal boundaries as a fallback.")
+
+
+# Final overlay integration: the compact floating logo expands into a review
+# panel containing the work-area mini-map, countdown, capacity observations,
+# and the offer lifecycle state.
+replace_once("lib/overlay/profitability_overlay.dart",
+"""import 'package:neshan_maps_flutter/map.dart';""",
+"""import 'package:neshan_maps_flutter/map.dart';
+import '../services/tehran_geo_service.dart';""",
+"overlay geofence import")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  double _hourlyGoal = 0;""",
+"""  double _hourlyGoal = 0;
+  static const _mapKey = String.fromEnvironment('NESHAN_WEB_MAP_KEY');
+  String? _workAreaName;
+  LatLng? _workAreaCenter;
+  List<NeshanPolygon> _workAreaPolygons = const [];
+  int? _acceptanceSeconds;
+  Timer? _acceptanceTimer;
+  bool _offerAccepted = false, _netCostConfigured = false;
+  String? _additionalRouteDestination;
+  double? _additionalRouteFare;
+  bool? _workAreaMatch;
+  String? _workAreaDetectedNeighborhood;
+  String? _capacityStatus;
+  int? _areaGuaranteeIncome, _areaExtraIncome, _areaMinimumFare;
+  List<String> _freeShiftHours = const [];""",
+"overlay Miare state")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _rank = null; // a new offer is showing - clear any previous trip's medal""",
+"""          _rank = null; // a new offer is showing - clear any previous trip's medal
+          _offerAccepted = false;
+          _netCostConfigured = data['netCostConfigured'] == true;
+          _workAreaMatch = data['workAreaMatch'] as bool?;
+          _workAreaDetectedNeighborhood = data['workAreaDetectedNeighborhood'] as String?;""",
+"reset offer and receive area match")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""        });
+        break;
+      case 'tripRanked':""",
+"""        });
+        _startAcceptanceCountdown((data['acceptanceSeconds'] as num?)?.toInt());
+        break;
+      case 'tripRanked':""",
+"start acceptance timer after offer fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _rank = TripRank.values.firstWhere(
+            (r) => r.key == data!['rank'],
+            orElse: () => TripRank.silver,
+          );""",
+"""          _rank = TripRank.values.firstWhere(
+            (r) => r.key == data!['rank'],
+            orElse: () => TripRank.silver,
+          );
+          _netCostConfigured = data['netCostConfigured'] == true;""",
+"receive net-cost configuration with rank")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""      case 'hourlyGoal':""",
+"""      case 'dailyWorkArea':
+        _loadDailyWorkArea(data!);
+        break;
+      case 'miareAreaCapacity':
+        setState(() {
+          _capacityStatus = data!['capacityStatus'] as String?;
+          _areaGuaranteeIncome = (data['guaranteeIncome'] as num?)?.toInt();
+          _areaExtraIncome = (data['extraIncome'] as num?)?.toInt();
+          _areaMinimumFare = (data['minimumFare'] as num?)?.toInt();
+          _freeShiftHours = (data['freeShiftHours'] as List?)?.whereType<String>().toList() ?? const [];
+        });
+        break;
+      case 'additionalRouteDetected':
+        setState(() {
+          _additionalRouteDestination = data!['destination'] as String?;
+          _additionalRouteFare = _parseNumber(data['fare']?.toString());
+        });
+        break;
+      case 'additionalRouteDismissed':
+        setState(() { _additionalRouteDestination = null; _additionalRouteFare = null; });
+        break;
+      case 'offerAccepted':
+        _acceptanceTimer?.cancel();
+        setState(() { _offerAccepted = true; _acceptanceSeconds = null; });
+        break;
+      case 'offerCompleted':
+        _acceptanceTimer?.cancel();
+        setState(() {
+          _origin = null; _destination = null; _fare = null;
+          _etaMinutes = null; _distanceKm = null; _rank = null;
+          _acceptanceSeconds = null; _offerAccepted = false;
+        });
+        break;
+      case 'hourlyGoal':""",
+"receive Miare work area capacity and offer lifecycle events")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  double? _parseNumber(String? raw) {""",
+"""  Future<void> _loadDailyWorkArea(Map<String, dynamic> data) async {
+    final name = data['name']?.toString().trim() ?? '';
+    final lat = (data['lat'] as num?)?.toDouble();
+    final lng = (data['lng'] as num?)?.toDouble();
+    if (name.isEmpty) return;
+    if (mounted) setState(() {
+      _capacityStatus = null; _areaGuaranteeIncome = null;
+      _areaExtraIncome = null; _areaMinimumFare = null; _freeShiftHours = const [];
+      _workAreaMatch = null; _workAreaDetectedNeighborhood = null;
+    });
+    try {
+      final geo = await TehranGeoService.load();
+      final areas = geo.findByName(name);
+      final polygons = <NeshanPolygon>[];
+      var latSum = 0.0, lngSum = 0.0, count = 0, index = 0;
+      for (final area in areas) {
+        final center = area.approximateCenter;
+        latSum += center.latitude; lngSum += center.longitude; count++;
+        for (final polygon in area.polygons) {
+          if (polygon.isEmpty || polygon.first.length < 4) continue;
+          polygons.add(NeshanPolygon(
+            id: 'miare-area-$index',
+            coordinates: polygon.first,
+            fillColor: AppColors.primaryTeal,
+            fillOpacity: 0.18,
+            strokeColor: AppColors.primaryTeal,
+            strokeWidth: 2,
+          ));
+          index++;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _workAreaName = name;
+        _workAreaCenter = count > 0
+            ? LatLng(latSum / count, lngSum / count)
+            : (lat != null && lng != null ? LatLng(lat, lng) : null);
+        _workAreaPolygons = polygons;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _workAreaName = name;
+        _workAreaCenter = lat != null && lng != null ? LatLng(lat, lng) : null;
+        _workAreaPolygons = const [];
+      });
+    }
+  }
+
+  void _startAcceptanceCountdown(int? seconds) {
+    _acceptanceTimer?.cancel();
+    if (seconds == null || seconds < 0 || seconds > 1800) {
+      setState(() => _acceptanceSeconds = null);
+      return;
+    }
+    setState(() => _acceptanceSeconds = seconds);
+    _acceptanceTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      final current = _acceptanceSeconds ?? 0;
+      if (current <= 1) {
+        timer.cancel();
+        setState(() => _acceptanceSeconds = 0);
+      } else {
+        setState(() => _acceptanceSeconds = current - 1);
+      }
+    });
+  }
+
+  double? _parseNumber(String? raw) {""",
+"load area polygon and acceptance timer")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    _sub?.cancel();
+    super.dispose();""",
+"""    _sub?.cancel();
+    _acceptanceTimer?.cancel();
+    super.dispose();""",
+"dispose Miare timer")
+
+# Pass state from the overlay isolate to the expanded review panel.
+replace_once("lib/overlay/profitability_overlay.dart",
+"""insightBestArea: _insightBestArea,""",
+"""insightBestArea: _insightBestArea,
+                workAreaName: _workAreaName,
+                workAreaCenter: _workAreaCenter,
+                workAreaPolygons: _workAreaPolygons,
+                mapKey: _mapKey,
+                acceptanceSeconds: _acceptanceSeconds,
+                offerAccepted: _offerAccepted,
+                netCostConfigured: _netCostConfigured,
+                additionalRouteDestination: _additionalRouteDestination,
+                additionalRouteFare: _additionalRouteFare,
+                workAreaMatch: _workAreaMatch,
+                workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,
+                capacityStatus: _capacityStatus,
+                areaGuaranteeIncome: _areaGuaranteeIncome,
+                areaExtraIncome: _areaExtraIncome,
+                areaMinimumFare: _areaMinimumFare,
+                freeShiftHours: _freeShiftHours,""",
+"pass Miare state to expanded review")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final String? insightBestArea;
+
+  const _ExpandedOrderReview({""",
+"""  final String? insightBestArea;
+  final String? workAreaName;
+  final LatLng? workAreaCenter;
+  final List<NeshanPolygon> workAreaPolygons;
+  final String mapKey;
+  final int? acceptanceSeconds;
+  final bool offerAccepted, netCostConfigured;
+  final String? additionalRouteDestination;
+  final double? additionalRouteFare;
+  final bool? workAreaMatch;
+  final String? workAreaDetectedNeighborhood;
+  final String? capacityStatus;
+  final int? areaGuaranteeIncome, areaExtraIncome, areaMinimumFare;
+  final List<String> freeShiftHours;
+
+  const _ExpandedOrderReview({""",
+"expanded review Miare fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    required this.insightBestHour, required this.insightBestArea,
+  });""",
+"""    required this.insightBestHour, required this.insightBestArea,
+    required this.workAreaName, required this.workAreaCenter,
+    required this.workAreaPolygons, required this.mapKey,
+    required this.acceptanceSeconds, required this.offerAccepted, required this.netCostConfigured,
+    required this.additionalRouteDestination, required this.additionalRouteFare,
+    required this.workAreaMatch, required this.workAreaDetectedNeighborhood,
+    required this.capacityStatus, required this.areaGuaranteeIncome,
+    required this.areaExtraIncome, required this.areaMinimumFare, required this.freeShiftHours,
+  });""",
+"expanded review Miare constructor")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                insightBestArea: insightBestArea, onReject: onReject,""",
+"""                insightBestArea: insightBestArea,
+                acceptanceSeconds: acceptanceSeconds,
+                offerAccepted: offerAccepted,
+                netCostConfigured: netCostConfigured,
+                additionalRouteDestination: additionalRouteDestination,
+                additionalRouteFare: additionalRouteFare,
+                workAreaMatch: workAreaMatch,
+                workAreaDetectedNeighborhood: workAreaDetectedNeighborhood,
+                capacityStatus: capacityStatus,
+                areaGuaranteeIncome: areaGuaranteeIncome,
+                areaExtraIncome: areaExtraIncome,
+                areaMinimumFare: areaMinimumFare,
+                freeShiftHours: freeShiftHours,
+                onReject: onReject,""",
+"pass Miare fields into profitability bubble")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""              _CheckLine(label: 'مبدأ سفارش', complete: origin != null),""",
+"""              if (workAreaName != null) ...[
+                const SizedBox(height: 8),
+                Text('منطقه کاری امروز: ' + workAreaName!,
+                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                const Text('مرز مرجع محله‌ها؛ مرز رسمی میاره هنوز تأیید نشده',
+                  style: TextStyle(color: Colors.white38, fontSize: 8)),
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: 110,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: mapKey.isNotEmpty && workAreaCenter != null && workAreaPolygons.isNotEmpty
+                        ? NeshanMap(
+                            mapKey: mapKey,
+                            config: NeshanMapConfig(
+                              initialCenter: workAreaCenter!,
+                              initialZoom: 12.8,
+                              mapType: NeshanMapType.neshanVectorNight,
+                              showPoi: false,
+                              showTraffic: false,
+                              showCurrentLocationButton: false,
+                            ),
+                            polygons: workAreaPolygons,
+                          )
+                        : Container(
+                            color: const Color(0xFF122333),
+                            alignment: Alignment.center,
+                            child: const Text('مرز این محدوده در داده مرجع موجود نیست',
+                              style: TextStyle(color: Colors.white54, fontSize: 9)),
+                          ),
+                  ),
+                ),
+              ],
+              _CheckLine(label: 'مبدأ سفارش', complete: origin != null),""",
+"render selected area mini-map in expanded review")
+
+# Bubble fields for countdown, lifecycle, capacity, and net/gross labeling.
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final String? insightBestArea;
+  // Always passed from the parent""",
+"""  final String? insightBestArea;
+  final int? acceptanceSeconds;
+  final bool offerAccepted, netCostConfigured;
+  final String? additionalRouteDestination;
+  final double? additionalRouteFare;
+  final bool? workAreaMatch;
+  final String? workAreaDetectedNeighborhood;
+  final String? capacityStatus;
+  final int? areaGuaranteeIncome, areaExtraIncome, areaMinimumFare;
+  final List<String> freeShiftHours;
+  // Always passed from the parent""",
+"profitability bubble Miare fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    this.insightBestArea,
+    required this.onReject,""",
+"""    this.insightBestArea,
+    this.acceptanceSeconds,
+    this.offerAccepted = false,
+    this.netCostConfigured = false,
+    this.additionalRouteDestination,
+    this.additionalRouteFare,
+    this.workAreaMatch,
+    this.workAreaDetectedNeighborhood,
+    this.capacityStatus,
+    this.areaGuaranteeIncome,
+    this.areaExtraIncome,
+    this.areaMinimumFare,
+    this.freeShiftHours = const [],
+    required this.onReject,""",
+"profitability bubble Miare constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    final isGood = ratio >= 1.0;""",
+"""    final isGood = rank != null ? rank != TripRank.bronze : ratio >= 1.0;""",
+"rank-based profitability color")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"""          if (acceptanceSeconds != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              acceptanceSeconds == 0 ? 'مهلت پذیرش تمام شد' :
+                'مهلت پذیرش: ' + (acceptanceSeconds! ~/ 60).toString().padLeft(2, '0') + ':' + (acceptanceSeconds! % 60).toString().padLeft(2, '0'),
+              style: TextStyle(
+                color: acceptanceSeconds! <= 10 ? AppColors.errorRed : AppColors.accentOrange,
+                fontSize: 10, fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+          if (additionalRouteDestination != null || additionalRouteFare != null) ...[
+            const SizedBox(height: 5),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppColors.accentOrange.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.accentOrange.withOpacity(0.65)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('پیشنهاد مسیر اضافه از میاره',
+                  style: TextStyle(color: AppColors.accentOrange, fontSize: 10, fontWeight: FontWeight.bold)),
+                if (additionalRouteDestination != null)
+                  Text(additionalRouteDestination!,
+                    style: const TextStyle(color: Colors.white70, fontSize: 10),
+                    maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (additionalRouteFare != null)
+                  Text('کرایه مسیر اضافه: ' + additionalRouteFare!.toInt().toString() + ' تومان',
+                    style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                const Text('تصمیم نهایی را در اپ میاره ثبت کن.',
+                  style: TextStyle(color: Colors.white54, fontSize: 9)),
+              ]),
+            ),
+          ],
+          if (workAreaMatch == false) ...[
+            const SizedBox(height: 3),
+            Text(
+              workAreaDetectedNeighborhood == null
+                  ? 'موقعیت فعلی خارج از محدوده کاری انتخاب‌شده است'
+                  : 'GPS در ' + workAreaDetectedNeighborhood! + ' است؛ خارج از محدوده انتخابی',
+              style: const TextStyle(color: AppColors.accentOrange, fontSize: 9),
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          if (capacityStatus != null || areaGuaranteeIncome != null || freeShiftHours.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text('ظرفیت منطقه: ' + (capacityStatus == 'available' ? 'آزاد' : capacityStatus == 'full' ? 'تکمیل' : 'نامشخص'),
+              style: TextStyle(color: capacityStatus == 'available' ? AppColors.primaryTeal : AppColors.accentOrange, fontSize: 9)),
+            if (freeShiftHours.isNotEmpty)
+              Text('ساعت‌های آزاد: ' + freeShiftHours.join('، '), style: const TextStyle(color: Colors.white54, fontSize: 9)),
+            if (areaGuaranteeIncome != null)
+              Text('تضمین: ' + areaGuaranteeIncome!.toString() + ' تومان', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+            if (areaExtraIncome != null)
+              Text('درآمد اضافی: ' + areaExtraIncome!.toString() + ' تومان', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+            if (areaMinimumFare != null)
+              Text('حداقل کرایه: ' + areaMinimumFare!.toString() + ' تومان', style: const TextStyle(color: Colors.white54, fontSize: 9)),
+          ],
+          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"show Miare offer, GPS and capacity status in profitability bubble")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""            Text('\${t.overlayFareLabel} \${fare!.toInt()} \${t.toman}',
+                style: const TextStyle(color: Colors.white70, fontSize: 11)),""",
+"""            Text(t.overlayFareLabel + ' ' + fare!.toInt().toString() + ' ' + t.toman,
+                style: const TextStyle(color: Colors.white70, fontSize: 11)),
+            Text(
+              netCostConfigured ? 'ارزیابی بر اساس سود پس از هزینه موتور' : 'ارزیابی ناخالص؛ هزینه موتور تنظیم نشده',
+              style: TextStyle(
+                color: netCostConfigured ? AppColors.primaryTeal : AppColors.accentOrange,
+                fontSize: 9,
+              ),
+            ),""",
+"label gross versus net offer evaluation")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""if (hasData && rank == null)""",
+"""if (hasData && !offerAccepted && additionalRouteDestination == null && additionalRouteFare == null)""",
+"keep reject available until accepted")
+print("Integrated the Miare work-area map, acceptance timer, capacity observations and offer lifecycle into the expanded overlay.");
