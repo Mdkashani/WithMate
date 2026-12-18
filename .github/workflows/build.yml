@@ -104,6 +104,11 @@ jobs:
           python3 patches/withmate_daily_work_area.py "$PROJECT_DIR"
           python3 patches/test_daily_work_area.py "$PROJECT_DIR"
 
+      - name: Fetch and validate Tehran district and neighborhood polygons
+        run: |
+          python3 -m unittest patches/test_tehran_geo_data.py -v
+          python3 patches/withmate_tehran_geo_data.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
