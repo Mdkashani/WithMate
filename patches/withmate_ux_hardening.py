@@ -118,6 +118,25 @@ def splash(source):
     return source
 
 
+def brand_logo(source):
+    old = """final road = Paint()
+      ..color = const Color(0xFF00BAA9)
+      ..style = PaintingStyle.stroke"""
+    new = """final road = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF00BAA9), Color(0xFFFFC107)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(const Rect.fromLTWH(14, 24, 72, 52))
+      ..style = PaintingStyle.stroke"""
+    if new in source:
+        return source
+    if old not in source:
+        raise SystemExit("WithMate vector logo gradient anchor not found")
+    return source.replace(old, new, 1)
+
+
+patch_file("lib/widgets/withmate_logo.dart", brand_logo)
 patch_file("lib/screens/dashboard_screen.dart", dashboard)
 patch_file("lib/screens/splash_screen.dart", splash)
 (root / "lib/widgets/withmate_animated_logo.dart").write_text(ANIMATED_LOGO, encoding="utf-8")
