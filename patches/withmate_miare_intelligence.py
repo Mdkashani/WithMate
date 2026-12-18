@@ -1673,3 +1673,130 @@ replace_once("test/miare_intelligence_test.dart",
 "test full capacity status precedence")
 
 print("Cleared stale area snapshots and labeled municipal boundaries as a fallback.")
+
+
+# Complete the map data path from the overlay state through ExpandedOrderReview
+# into the floating profitability bubble.
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final String? insightBestArea;
+  // Always passed from the parent""",
+"""  final String? insightBestArea;
+  final String? workAreaName;
+  final LatLng? workAreaCenter;
+  final List<NeshanPolygon> workAreaPolygons;
+  final String mapKey;
+  // Always passed from the parent""",
+"bubble work-area map fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    this.insightBestArea,
+    required this.onReject,""",
+"""    this.insightBestArea,
+    this.workAreaName,
+    this.workAreaCenter,
+    this.workAreaPolygons = const [],
+    this.mapKey = '',
+    required this.onReject,""",
+"bubble work-area map constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final String? insightBestArea;
+  final double? pickupEtaMinutes;""",
+"""  final String? insightBestArea;
+  final String? workAreaName;
+  final LatLng? workAreaCenter;
+  final List<NeshanPolygon> workAreaPolygons;
+  final String mapKey;
+  final int? acceptanceSeconds;
+  final bool offerAccepted, netCostConfigured;
+  final String? additionalRouteDestination;
+  final double? additionalRouteFare;
+  final bool? workAreaMatch;
+  final String? workAreaDetectedNeighborhood;
+  final String? capacityStatus;
+  final int? areaGuaranteeIncome, areaExtraIncome, areaMinimumFare;
+  final List<String> freeShiftHours;
+  final double? pickupEtaMinutes;""",
+"expanded review Miare fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    required this.insightBestHour, required this.insightBestArea,
+    required this.pickupEtaMinutes,""",
+"""    required this.insightBestHour, required this.insightBestArea,
+    required this.workAreaName, required this.workAreaCenter,
+    required this.workAreaPolygons, required this.mapKey,
+    required this.acceptanceSeconds, required this.offerAccepted, required this.netCostConfigured,
+    required this.additionalRouteDestination, required this.additionalRouteFare,
+    required this.workAreaMatch, required this.workAreaDetectedNeighborhood,
+    required this.capacityStatus, required this.areaGuaranteeIncome,
+    required this.areaExtraIncome, required this.areaMinimumFare, required this.freeShiftHours,
+    required this.pickupEtaMinutes,""",
+"expanded review Miare constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                insightBestArea: insightBestArea, onReject: onReject,""",
+"""                insightBestArea: insightBestArea,
+                workAreaName: workAreaName,
+                workAreaCenter: workAreaCenter,
+                workAreaPolygons: workAreaPolygons,
+                mapKey: mapKey,
+                acceptanceSeconds: acceptanceSeconds,
+                offerAccepted: offerAccepted,
+                netCostConfigured: netCostConfigured,
+                additionalRouteDestination: additionalRouteDestination,
+                additionalRouteFare: additionalRouteFare,
+                workAreaMatch: workAreaMatch,
+                workAreaDetectedNeighborhood: workAreaDetectedNeighborhood,
+                capacityStatus: capacityStatus,
+                areaGuaranteeIncome: areaGuaranteeIncome,
+                areaExtraIncome: areaExtraIncome,
+                areaMinimumFare: areaMinimumFare,
+                freeShiftHours: freeShiftHours,
+                onReject: onReject,""",
+"pass all Miare state into profitability bubble")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""            Text('منطقه امروز: $workAreaName',
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+              maxLines: 1, overflow: TextOverflow.ellipsis),""",
+"""            Text('منطقه کاری امروز: ' + workAreaName!,
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+            const Text('مرز مرجع محله‌ها؛ مرز رسمی میاره هنوز تأیید نشده',
+              style: TextStyle(color: Colors.white38, fontSize: 8)),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 88,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: mapKey.isNotEmpty && workAreaCenter != null && workAreaPolygons.isNotEmpty
+                    ? NeshanMap(
+                        mapKey: mapKey,
+                        config: NeshanMapConfig(
+                          initialCenter: workAreaCenter!,
+                          initialZoom: 12.8,
+                          mapType: NeshanMapType.neshanVectorNight,
+                          showPoi: false,
+                          showTraffic: false,
+                          showCurrentLocationButton: false,
+                        ),
+                        polygons: workAreaPolygons,
+                      )
+                    : Container(
+                        color: const Color(0xFF122333),
+                        alignment: Alignment.center,
+                        child: const Text('مرز این محدوده در داده مرجع موجود نیست',
+                          style: TextStyle(color: Colors.white54, fontSize: 9)),
+                      ),
+              ),
+            ),""",
+"render work-area polygon in floating widget")
+replace_once("lib/services/tehran_geo_service.dart",
+"""    return neighborhoods.where((a) => normalizeName(a.name) == name).toList(growable: false);""",
+"""    return neighborhoods.where((a) {
+      final candidate = normalizeName(a.name);
+      if (candidate == name) return true;
+      final suffix = candidate.startsWith(name) ? candidate.substring(name.length) : '';
+      const directions = ['شمالی', 'جنوبی', 'شرقی', 'غربی', 'مرکزی'];
+      if (directions.any((v) => suffix.startsWith(v)) || suffix.startsWith('-')) return true;
+      if (name == 'دریاچهچیتگر' && candidate.contains('چیتگر')) return true;
+      return candidate.contains(name) &&
+          (candidate.startsWith('شهرک') || candidate.startsWith('اراضی'));
+    }).toList(growable: false);""",
+"avoid false neighborhood matches for Miare area names")
+print("Connected the Miare area polygon to the expanded floating widget and tightened name matching.");
