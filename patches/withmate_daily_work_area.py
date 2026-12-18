@@ -44,6 +44,25 @@ edit('lib/services/app_settings_service.dart',
           : null;
 """, 'daily work-area persistence')
 
+edit('lib/services/app_settings_service.dart',
+"""  static Future<void> clearCurrentTripRoute() async {
+    await _box.delete('currentTripOriginLat');
+    await _box.delete('currentTripOriginLng');
+    await _box.delete('currentTripStops');
+    await _box.put('currentTripUpdatedAt', DateTime.now().toIso8601String());
+  }
+""",
+"""  static Future<void> clearCurrentTripRoute() async {
+    await _box.delete('currentTripOriginLat');
+    await _box.delete('currentTripOriginLng');
+    await _box.delete('currentTripStops');
+    await _box.delete('currentTripDestText');
+    await _box.delete('currentTripDestLat');
+    await _box.delete('currentTripDestLng');
+    await _box.put('currentTripUpdatedAt', DateTime.now().toIso8601String());
+  }
+""", 'clear legacy destination with daily route reset')
+
 service = r'''import '../utils/constants.dart';
 import 'neshan_service.dart';
 
@@ -188,6 +207,7 @@ edit('lib/screens/daily_questions_screen.dart',
       energyLevel1to10: _energy1to10,
       shiftType: _shiftType,
     );
+    await AppSettingsService.clearCurrentTripRoute();
     final workArea = _resolvedWorkArea!;
     await AppSettingsService.setTodayWorkArea(
       name: _areaController.text.trim(),
