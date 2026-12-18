@@ -1577,6 +1577,7 @@ replace_once("lib/main.dart",
       if (capacitySnapshot != null) {
         await AppSettingsService.recordMiareAreaSnapshot(capacitySnapshot);
         await FlutterOverlayWindow.shareData({'type': 'miareAreaCapacity', ...capacitySnapshot});
+        return;
       }
       if (MiareOfferTextParser.isAdditionalRouteOffer(screenTexts)) {""",
 "capture observed Miare area capacity from app text")
