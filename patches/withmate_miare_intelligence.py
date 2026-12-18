@@ -1363,18 +1363,14 @@ replace_once("lib/overlay/profitability_overlay.dart",
   bool _netCostConfigured = false;""",
 "overlay net-cost state")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
-          _workAreaMatch = data['workAreaMatch'] as bool?;""",
-"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
-          _netCostConfigured = data['netCostConfigured'] == true;
-          _workAreaMatch = data['workAreaMatch'] as bool?;""",
+"""_distanceKm = _parseNumber(data['distanceKm']?.toString());""",
+"""_distanceKm = _parseNumber(data['distanceKm']?.toString());
+_netCostConfigured = data['netCostConfigured'] == true;""",
 "receive net-cost configuration")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
-          _rank = TripRank.values.firstWhere(""",
-"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
-          _netCostConfigured = data['netCostConfigured'] == true;
-          _rank = TripRank.values.firstWhere(""",
+"""_rank = TripRank.values.firstWhere(""",
+"""_netCostConfigured = data['netCostConfigured'] == true;
+_rank = TripRank.values.firstWhere(""",
 "receive net-cost configuration on rank")
 replace_once("lib/overlay/profitability_overlay.dart",
 """offerAccepted: _offerAccepted,
