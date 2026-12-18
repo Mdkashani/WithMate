@@ -341,15 +341,13 @@ replace_once("lib/screens/daily_questions_screen.dart",
 "send daily work area to floating overlay")
 
 replace_once("lib/overlay/profitability_overlay.dart",
-"""import 'package:flutter_overlay_window/flutter_overlay_window.dart';""",
-"""import 'package:flutter_overlay_window/flutter_overlay_window.dart';
-import 'package:neshan_maps_flutter/map.dart';
-import 'package:latlong2/latlong.dart';
+"""import 'package:neshan_maps_flutter/map.dart';""",
+"""import 'package:neshan_maps_flutter/map.dart';
 import '../services/tehran_geo_service.dart';""",
 "overlay map imports")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""  double _hourlyGoal = 150000;""",
-"""  double _hourlyGoal = 150000;
+"""  String _localeCode = 'fa';""",
+"""  String _localeCode = 'fa';
   static const _mapKey = String.fromEnvironment('NESHAN_WEB_MAP_KEY');
   String? _workAreaName;
   LatLng? _workAreaCenter;
@@ -516,8 +514,8 @@ replace_once("lib/main.dart",
 "send acceptance deadline with route result")
 
 replace_once("lib/overlay/profitability_overlay.dart",
-"""  double _hourlyGoal = 150000;""",
-"""  double _hourlyGoal = 150000;
+"""  List<NeshanPolygon> _workAreaPolygons = const [];""",
+"""  List<NeshanPolygon> _workAreaPolygons = const [];
   int? _acceptanceSeconds;
   Timer? _acceptanceTimer;""",
 "countdown state")
@@ -1482,7 +1480,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
 """    final isGood = rank != null ? rank != TripRank.bronze : ratio >= 1.0;""",
 "color recommendation from net rank when available")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""            Text('\${t.overlayFareLabel} \${fare!.toInt()} \${t.toman}',
+"""            Text(t.overlayFareLabel + ' ' + fare!.toInt().toString() + ' ' + t.toman,
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),""",
 """            Text('\${t.overlayFareLabel} \${fare!.toInt()} \${t.toman}',
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),
