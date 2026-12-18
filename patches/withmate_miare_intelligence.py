@@ -1044,3 +1044,25 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "show GPS outside selected work area warning")
 
 print("Added selected-area versus live-GPS comparison and area-based trip analytics.")
+
+
+replace_once("lib/main.dart",
+"""import 'services/miare_offer_text_parser.dart';""",
+"""import 'services/miare_offer_text_parser.dart';
+import 'services/tehran_geo_service.dart';""",
+"import Tehran geofence service in offer pipeline")
+replace_once("lib/services/tehran_geo_service.dart",
+"""      return candidate == name || candidate.startsWith(name) || name.startsWith(candidate);""",
+"""      return candidate == name || candidate.startsWith(name) ||
+          name.startsWith(candidate) || candidate.contains(name) || name.contains(candidate);""",
+"match Miare area labels to component neighborhoods")
+replace_once("lib/main.dart",
+"""    final match = geo.findAt(gps.latitude, gps.longitude);
+    final inside = geo.isInsideNamedArea(selectedName, gps.latitude, gps.longitude);""",
+"""    final selectedAreas = geo.findByName(selectedName);
+    if (selectedAreas.isEmpty) return {'workAreaGpsStatus': 'boundary_unavailable'};
+    final match = geo.findAt(gps.latitude, gps.longitude);
+    final inside = selectedAreas.any((area) => area.contains(gps.latitude, gps.longitude));""",
+"avoid false outside-area warnings when polygon is unavailable")
+
+print("Added geofence import and safe handling for areas without a matched polygon.")
