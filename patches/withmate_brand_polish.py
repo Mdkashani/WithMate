@@ -314,3 +314,11 @@ void main() {
 '''
 write("test/withmate_logo_test.dart", test)
 print("WithMate brand polish applied: vector logo, splash, dashboard, onboarding, overlay and Android launcher icon.")
+
+
+# Apply final responsive-layout and startup-motion hardening after the shared
+# vector logo and launcher icon have been generated above.
+import subprocess
+ux_patch = Path(__file__).with_name("withmate_ux_hardening.py")
+if ux_patch.exists():
+    subprocess.run([sys.executable, str(ux_patch), str(root)], check=True)
