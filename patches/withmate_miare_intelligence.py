@@ -480,3 +480,142 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "render floating mini-map")
 
 print("Integrated polygon-backed daily selection and compact Neshan mini-map.")
+
+
+# Parse the acceptance deadline from the same accessibility snapshot as the offer.
+replace_once("lib/main.dart",
+"""import 'services/trip_stop_parser.dart';""",
+"""import 'services/trip_stop_parser.dart';
+import 'services/miare_offer_text_parser.dart';""",
+"import Miare countdown parser")
+replace_once("lib/main.dart",
+"""        destinations: TripStopParser.parse(result['destination']),
+        fare: result['fare'],""",
+"""        destinations: TripStopParser.parse(result['destination']),
+        acceptanceSeconds: MiareOfferTextParser.acceptanceSeconds(blocks.map((b) => b.text)),
+        fare: result['fare'],""",
+"pass acceptance deadline into offer pipeline")
+replace_once("lib/main.dart",
+"""  List<String>? destinations,
+  required String? fare,
+}) async {""",
+"""  List<String>? destinations,
+  int? acceptanceSeconds,
+  required String? fare,
+}) async {""",
+"acceptance deadline pipeline argument")
+replace_once("lib/main.dart",
+"""    'destinations': stops, 'fare': fare, 'routeStatus': 'calculating',""",
+"""    'destinations': stops, 'fare': fare, 'acceptanceSeconds': acceptanceSeconds,
+    'routeStatus': 'calculating',""",
+"send acceptance deadline while calculating")
+replace_once("lib/main.dart",
+"""    'destinations': orderedDestinationTexts, 'fare': fare, ...routeInfo,""",
+"""    'destinations': orderedDestinationTexts, 'fare': fare,
+    'acceptanceSeconds': acceptanceSeconds, ...routeInfo,""",
+"send acceptance deadline with route result")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  double _hourlyGoal = 150000;""",
+"""  double _hourlyGoal = 150000;
+  int? _acceptanceSeconds;
+  Timer? _acceptanceTimer;""",
+"countdown state")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
+          _rank = null; // a new offer is showing - clear any previous trip's medal
+        });
+        break;""",
+"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
+          _rank = null;
+        });
+        _startAcceptanceCountdown((data['acceptanceSeconds'] as num?)?.toInt());
+        break;""",
+"start countdown on new offer")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _rank = TripRank.values.firstWhere(
+            (r) => r.key == data!['rank'],
+            orElse: () => TripRank.silver,
+          );
+        });
+        break;""",
+"""          _rank = TripRank.values.firstWhere(
+            (r) => r.key == data!['rank'],
+            orElse: () => TripRank.silver,
+          );
+          _acceptanceSeconds = null;
+        });
+        _acceptanceTimer?.cancel();
+        break;""",
+"stop countdown after offer is ranked")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  double? _parseNumber(String? raw) {""",
+"""  void _startAcceptanceCountdown(int? seconds) {
+    _acceptanceTimer?.cancel();
+    if (seconds == null || seconds < 0 || seconds > 1800) {
+      setState(() => _acceptanceSeconds = null);
+      return;
+    }
+    setState(() => _acceptanceSeconds = seconds);
+    _acceptanceTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      final current = _acceptanceSeconds ?? 0;
+      if (current <= 1) {
+        timer.cancel();
+        setState(() => _acceptanceSeconds = 0);
+      } else {
+        setState(() => _acceptanceSeconds = current - 1);
+      }
+    });
+  }
+
+  double? _parseNumber(String? raw) {""",
+"count down acceptance deadline")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    _sub?.cancel();
+    super.dispose();""",
+"""    _sub?.cancel();
+    _acceptanceTimer?.cancel();
+    super.dispose();""",
+"dispose countdown timer")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                    distanceKm: _distanceKm,
+                    rank: _rank,""",
+"""                    distanceKm: _distanceKm,
+                    acceptanceSeconds: _acceptanceSeconds,
+                    rank: _rank,""",
+"pass countdown to bubble")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final double? distanceKm;
+  final TripRank? rank;""",
+"""  final double? distanceKm;
+  final int? acceptanceSeconds;
+  final TripRank? rank;""",
+"bubble countdown field")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    required this.distanceKm,
+    required this.rank,""",
+"""    required this.distanceKm,
+    this.acceptanceSeconds,
+    required this.rank,""",
+"bubble countdown constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"""          if (acceptanceSeconds != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              acceptanceSeconds == 0
+                  ? 'مهلت پذیرش تمام شد'
+                  : 'مهلت پذیرش: \${(acceptanceSeconds! ~/ 60).toString().padLeft(2, '0')}:\${(acceptanceSeconds! % 60).toString().padLeft(2, '0')}',
+              style: TextStyle(
+                color: acceptanceSeconds! <= 10 ? AppColors.errorRed : AppColors.accentOrange,
+                fontSize: 10, fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"display acceptance countdown in bubble")
+
+print("Integrated acceptance-deadline extraction and a live countdown in the floating bubble.")
