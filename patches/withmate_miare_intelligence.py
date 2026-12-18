@@ -343,29 +343,6 @@ replace_once("lib/screens/daily_questions_screen.dart",
 
 print("Added a text-only Miare capacity snapshot; color-only states remain unknown rather than guessed.")
 
-replace_once("lib/overlay/profitability_overlay.dart",
-"""    if (name.isEmpty) return;
-    try {
-      final geo = await TehranGeoService.load();""",
-"""    if (name.isEmpty) return;
-    if (mounted) setState(() {
-      _capacityStatus = null; _areaGuaranteeIncome = null;
-      _areaExtraIncome = null; _areaMinimumFare = null; _freeShiftHours = const [];
-      _workAreaMatch = null; _workAreaDetectedNeighborhood = null;
-    });
-    try {
-      final geo = await TehranGeoService.load();""",
-"clear stale capacity and GPS data when daily area changes")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""            Text('منطقه امروز: $workAreaName',
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
-              maxLines: 1, overflow: TextOverflow.ellipsis),""",
-"""            Text('منطقه کاری امروز: $workAreaName',
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-            const Text('مرز مرجع محله‌ها؛ مرز رسمی میاره هنوز تأیید نشده',
-              style: TextStyle(color: Colors.white38, fontSize: 8)),""",
-"label municipal fallback boundaries honestly")
 replace_once("test/miare_intelligence_test.dart",
 """    test('does not infer capacity from an area name alone', () {""",
 """    test('does not mistake no-free-capacity text for available capacity', () {
@@ -772,7 +749,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
             const SizedBox(height: 4),""",
 "show Miare offer, GPS and capacity status in profitability bubble")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""            Text('\${t.overlayFareLabel} \${fare!.toInt()} \${t.toman}',
+"""            Text('${t.overlayFareLabel} ${fare!.toInt()} ${t.toman}',
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),""",
 """            Text(t.overlayFareLabel + ' ' + fare!.toInt().toString() + ' ' + t.toman,
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),
