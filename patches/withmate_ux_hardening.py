@@ -152,10 +152,10 @@ void main() {
       const MaterialApp(home: Scaffold(body: WithMateAnimatedLogo(size: 104))),
     );
     expect(find.byType(WithMateAnimatedLogo), findsOneWidget);
-    expect(find.byType(FadeTransition), findsOneWidget);
-    expect(find.byType(ScaleTransition), findsOneWidget);
-    expect(find.byType(RotationTransition), findsOneWidget);
-    expect(find.byType(WithMateLogo), findsOneWidget);
+    expect(find.descendant(of: find.byType(WithMateAnimatedLogo), matching: find.byType(FadeTransition)), findsOneWidget);
+    expect(find.descendant(of: find.byType(WithMateAnimatedLogo), matching: find.byType(ScaleTransition)), findsOneWidget);
+    expect(find.descendant(of: find.byType(WithMateAnimatedLogo), matching: find.byType(RotationTransition)), findsOneWidget);
+    expect(find.descendant(of: find.byType(WithMateAnimatedLogo), matching: find.byType(WithMateLogo)), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1400));
     expect(tester.takeException(), isNull);
   });
