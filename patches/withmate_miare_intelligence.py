@@ -76,7 +76,7 @@ class TehranGeoService {
 
   static String normalizeName(String value) => value
       .replaceAll('ي', 'ی').replaceAll('ك', 'ک')
-      .replaceAll(RegExp(r'[\u200c\\s]+'), '').trim().toLowerCase();
+      .replaceAll(RegExp(r'[\u200c\s]+'), '').trim().toLowerCase();
 
   static List<TehranGeoArea> _parse(String raw, {required bool neighborhood}) {
     final decoded = jsonDecode(raw);
@@ -112,7 +112,7 @@ class TehranGeoService {
       if (polygons.isEmpty) continue;
       int? district = neighborhood && props['district'] is num ? (props['district'] as num).toInt() : null;
       if (!neighborhood) {
-        final m = RegExp(r'منطقه\\s*(\d{1,2})').firstMatch(name);
+        final m = RegExp(r'منطقه\s*(\d{1,2})').firstMatch(name);
         district = m == null ? (props['area'] is num ? (props['area'] as num).toInt() : null) : int.tryParse(m.group(1)!);
       }
       result.add(TehranGeoArea(name: name, districtNumber: district, polygons: List.unmodifiable(polygons)));
@@ -165,7 +165,7 @@ parser = r'''class MiareOfferTextParser {
       final text = normalizeDigits(raw).trim();
       if (RegExp(r'(رسیدن|تحویل|زمان مسیر|مدت مسیر|ETA)', caseSensitive: false).hasMatch(text)) continue;
       final explicit = RegExp(r'(مهلت|زمان باقی.?مانده|فرصت پذیرش|قبول تا|پذیرش تا)').hasMatch(text);
-      final match = RegExp(r'(\d{1,2})\\s*[:：]\\s*(\d{2})').firstMatch(text);
+      final match = RegExp(r'(\d{1,2})\s*[:：]\s*(\d{2})').firstMatch(text);
       if (!explicit && !(match != null && text.trim() == match.group(0))) continue;
       if (match == null) continue;
       final mm = int.tryParse(match.group(1)!);
@@ -177,10 +177,10 @@ parser = r'''class MiareOfferTextParser {
   }
 
   static List<String> destinations(String raw) => raw
-      .replaceAll(RegExp(r'مسیر\\s*[0-9۰-۹٠-٩]+\\s*[:：،-]?'), '\n')
+      .replaceAll(RegExp(r'مسیر\s*[0-9۰-۹٠-٩]+\s*[:：،-]?'), '\n')
       .replaceAll('؛', '\n').replaceAll(';', '\n')
       .replaceAll('→', '\n').replaceAll('←', '\n')
-      .split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().toList(growable: false);
+      .split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toSet().take(3).toList(growable: false);
 }
 '''
 (root / "lib/services/miare_offer_text_parser.dart").write_text(parser, encoding="utf-8")
@@ -219,7 +219,7 @@ void main() {
     test('reads acceptance countdown', () => expect(MiareOfferTextParser.acceptanceSeconds(['مهلت پذیرش ۰۰:۲۵']), 25));
     test('does not confuse delivery ETA with acceptance countdown', () => expect(MiareOfferTextParser.acceptanceSeconds(['زمان رسیدن ۰۵:۳۰']), isNull));
     test('reads a standalone timer', () => expect(MiareOfferTextParser.acceptanceSeconds(['00:18']), 18));
-    test('parses multi-stop route labels', () => expect(MiareOfferTextParser.destinations('مسیر ۱: الف\nمسیر ۲: ب'), ['الف', 'ب']));
+    test('limits Miare offers to at most three routes', () => expect(MiareOfferTextParser.destinations('مسیر ۱: الف\nمسیر ۲: ب\nمسیر ۳: پ\nمسیر ۴: ت'), ['الف', 'ب', 'پ']));
   });
 }
 '''
