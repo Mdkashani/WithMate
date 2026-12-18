@@ -577,24 +577,18 @@ replace_once("lib/overlay/profitability_overlay.dart",
     super.dispose();""",
 "dispose countdown timer")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""                    distanceKm: _distanceKm,
-                    rank: _rank,""",
-"""                    distanceKm: _distanceKm,
-                    acceptanceSeconds: _acceptanceSeconds,
+"""                    rank: _rank,""",
+"""                    acceptanceSeconds: _acceptanceSeconds,
                     rank: _rank,""",
 "pass countdown to bubble")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""  final double? distanceKm;
-  final TripRank? rank;""",
-"""  final double? distanceKm;
-  final int? acceptanceSeconds;
+"""  final TripRank? rank;""",
+"""  final int? acceptanceSeconds;
   final TripRank? rank;""",
 "bubble countdown field")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""    required this.distanceKm,
-    required this.rank,""",
-"""    required this.distanceKm,
-    this.acceptanceSeconds,
+"""    required this.rank,""",
+"""    this.acceptanceSeconds,
     required this.rank,""",
 "bubble countdown constructor")
 replace_once("lib/overlay/profitability_overlay.dart",
@@ -1279,7 +1273,7 @@ replace_once("lib/services/memory_service.dart",
 
 # Make the missing cost-profile state explicit on the end-of-day summary.
 replace_once("lib/screens/end_of_day_screen.dart",
-"""                  _Row(label: strings.netAfterDeductions, value: s.netIncome.toInt().toString() + ' ' + strings.toman),""",
+"""                  _Row(label: strings.netAfterDeductions, value: '${s.netIncome.toInt()} ${strings.toman}'),""",
 """                  _Row(label: strings.netAfterDeductions, value: s.netIncome.toInt().toString() + ' ' + strings.toman),
                   if (!AppSettingsService.hasVehicleCostProfile)
                     const Padding(
@@ -1480,7 +1474,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
 """    final isGood = rank != null ? rank != TripRank.bronze : ratio >= 1.0;""",
 "color recommendation from net rank when available")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""            Text(t.overlayFareLabel + ' ' + fare!.toInt().toString() + ' ' + t.toman,
+"""            Text('${t.overlayFareLabel} ${fare!.toInt()} ${t.toman}',
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),""",
 """            Text(t.overlayFareLabel + ' ' + fare!.toInt().toString() + ' ' + t.toman,
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),
