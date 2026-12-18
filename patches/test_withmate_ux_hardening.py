@@ -46,7 +46,14 @@ class SplashScreen {
             encoding='utf-8',
         )
         (self.root / 'lib/widgets/withmate_logo.dart').write_text(
-            "class WithMateLogo extends StatelessWidget {}\n", encoding='utf-8'
+            """class WithMateLogo extends StatelessWidget {
+  void paintLogo() {
+    final road = Paint()
+      ..color = const Color(0xFF00BAA9)
+      ..style = PaintingStyle.stroke;
+  }
+}
+""", encoding='utf-8'
         )
 
     def tearDown(self):
@@ -61,6 +68,11 @@ class SplashScreen {
         self.assertIn('SingleChildScrollView', source)
         self.assertIn('BouncingScrollPhysics', source)
         self.assertIn('SafeArea', source)
+        logo = (self.root / 'lib/widgets/withmate_logo.dart').read_text()
+        self.assertIn('LinearGradient', logo)
+        self.assertIn('Color(0xFF00BAA9)', logo)
+        self.assertIn('Color(0xFFFFC107)', logo)
+        self.assertIn('createShader', logo)
 
     def test_splash_uses_animated_brand_mark_and_shorter_wait(self):
         self._run()
