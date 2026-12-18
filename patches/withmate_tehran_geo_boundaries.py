@@ -14,7 +14,7 @@ with urllib.request.urlopen(request, timeout=45) as response:
 features, districts = [], set()
 for feature in data.get("features", []):
     props, geometry = feature.get("properties") or {}, feature.get("geometry") or {}
-    name, district = str(props.get("name") or "").strip(), str(props.get("mantaghe") or "").strip()
+    name, district = str(props.get("name") or "").strip(), str(props.get("district") or props.get("mantaghe") or "").strip()
     if name and district.isdigit() and 1 <= int(district) <= 22 and geometry.get("type") in ("Polygon", "MultiPolygon") and geometry.get("coordinates"):
         props["mantaghe"] = int(district)
         features.append(feature)
