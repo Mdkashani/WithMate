@@ -30,12 +30,11 @@ class DailyWorkAreaRegressionTests(unittest.TestCase):
         self.assertIn('initialZoom: 14', self.daily)
         self.assertIn('_resolvedWorkArea != null', self.daily)
 
-    def test_resolver_uses_selected_text_and_validates_neshan_coordinates(self):
-        self.assertIn('NeshanService.search(', self.resolver)
-        self.assertIn("location['y']", self.resolver)
-        self.assertIn("location['x']", self.resolver)
-        self.assertIn('latitude < -90', self.resolver)
-        self.assertIn('longitude > 180', self.resolver)
+    def test_resolver_uses_local_tehran_polygons_not_geocoding(self):
+        self.assertIn("rootBundle.loadString", self.resolver)
+        self.assertIn("static Future<WorkAreaClassification?> classify", self.resolver)
+        self.assertIn("_inside(", self.resolver)
+        self.assertNotIn("NeshanService.search(", self.resolver)
 
     def test_full_map_focuses_selected_work_area_when_no_order_is_active(self):
         self.assertIn('AppSettingsService.todayWorkAreaCoords()', self.map_screen)
