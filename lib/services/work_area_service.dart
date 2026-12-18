@@ -72,8 +72,8 @@ class WorkAreaService {
     }
     if (matches.isEmpty) return null;
     final pts = matches.expand((b)=>b.rings.first).toList();
-    final minLat=pts.map((p)=>p.latitude).reduce(math.min), maxLat=pts.map((p)=>p.latitude).reduce(math.max);
-    final minLng=pts.map((p)=>p.longitude).reduce(math.min), maxLng=pts.map((p)=>p.longitude).reduce(math.max);
+    final minLat=pts.map((p)=>p.latitude).reduce((a, b) => a < b ? a : b), maxLat=pts.map((p)=>p.latitude).reduce((a, b) => a > b ? a : b);
+    final minLng=pts.map((p)=>p.longitude).reduce((a, b) => a < b ? a : b), maxLng=pts.map((p)=>p.longitude).reduce((a, b) => a > b ? a : b);
     final ds=matches.map((b)=>b.district).toSet();
     final polygons=<NeshanPolygon>[];
     for (var i=0;i<matches.length;i++) {
