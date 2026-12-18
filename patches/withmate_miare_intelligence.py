@@ -980,15 +980,6 @@ replace_once("lib/main.dart",
 """import 'services/miare_offer_text_parser.dart';
 import 'services/tehran_geo_service.dart';""",
 "import Tehran geofence service in offer pipeline")
-replace_once("lib/services/tehran_geo_service.dart",
-"""      return candidate == name || candidate.startsWith(name) || name.startsWith(candidate);""",
-"""      final suffix = candidate.startsWith(name) ? candidate.substring(name.length) : '';
-      final directional = ['شمالی', 'جنوبی', 'شرقی', 'غربی', 'مرکزی'];
-      if (candidate == name || directional.any((v) => suffix.startsWith(v)) || suffix.startsWith('-')) return true;
-      if (name == 'دریاچهچیتگر' && candidate.contains('چیتگر')) return true;
-      return candidate.contains(name) &&
-          (candidate.startsWith('شهرک') || candidate.startsWith('اراضی'));""",
-"match Miare area labels to component neighborhoods")
 replace_once("lib/main.dart",
 """    final match = geo.findAt(gps.latitude, gps.longitude);
     final inside = geo.isInsideNamedArea(selectedName, gps.latitude, gps.longitude);""",
