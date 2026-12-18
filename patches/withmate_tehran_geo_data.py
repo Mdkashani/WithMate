@@ -12,11 +12,11 @@ GEO_DIR.mkdir(parents=True, exist_ok=True)
 
 SOURCES = {
     "tehran_neighborhoods_376.geojson": (
-        "https://raw.githubusercontent.com/mjalalimanesh/tehran-districts-neighborhoods-map-geojson/main/tehran_neighborhoods_376.geojson",
+        "https://raw.githubusercontent.com/mjalalimanesh/tehran-districts-neighborhoods-map-geojson/5621a23d757789bfec3361b42777170c71b6a461/tehran_neighborhoods_376.geojson",
         300,
     ),
     "tehran_districts_22.geojson": (
-        "https://raw.githubusercontent.com/mjalalimanesh/tehran-districts-neighborhoods-map-geojson/main/tehran_districts_22.geojson",
+        "https://raw.githubusercontent.com/mjalalimanesh/tehran-districts-neighborhoods-map-geojson/5621a23d757789bfec3361b42777170c71b6a461/tehran_districts_22.geojson",
         22,
     ),
 }
