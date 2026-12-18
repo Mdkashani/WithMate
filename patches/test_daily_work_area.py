@@ -27,7 +27,7 @@ class DailyWorkAreaRegressionTests(unittest.TestCase):
         self.assertIn('WorkAreaService.resolve(', self.daily)
         self.assertIn('AppSettingsService.setTodayWorkArea(', self.daily)
         self.assertIn('NeshanMap(', self.daily)
-        self.assertIn('initialZoom: 14', self.daily)
+        self.assertIn('_resolvedWorkArea!.districtNumber != null ? 11 : 14', self.daily)
         self.assertIn('_resolvedWorkArea != null', self.daily)
 
     def test_resolver_uses_local_tehran_polygons_not_geocoding(self):
