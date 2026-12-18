@@ -514,18 +514,21 @@ jobs:
             exit 1
           }
 
-      - name: Build release APK
+      - name: Build split APKs for device and emulator
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          flutter build apk --release \
+          flutter build apk --release --split-per-abi \
             --dart-define=NESHAN_SERVER_API_KEY="${{ secrets.NESHAN_SERVER_API_KEY }}" \
             --dart-define=NESHAN_WEB_MAP_KEY="${{ secrets.NESHAN_WEB_MAP_KEY }}"
+          test -s build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          test -s build/app/outputs/flutter-apk/app-x86_64-release.apk
+          sha256sum build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
-      - name: Upload APK
+      - name: Upload 64-bit ARM APK
         uses: actions/upload-artifact@v4
         with:
-          name: WithMate-apk
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          name: WithMate-apk-arm64
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           if-no-files-found: error
 
       - name: Test Android crash-log filtering
@@ -545,7 +548,7 @@ jobs:
           disable-linux-hw-accel: true
           emulator-boot-timeout: 900
           script: |
-            adb install -r "${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk"
+            adb install -r "${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-x86_64-release.apk"
             adb logcat -c
             adb shell am force-stop com.withmate.app
             adb shell monkey -p com.withmate.app 1
