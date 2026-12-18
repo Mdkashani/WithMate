@@ -107,7 +107,9 @@ replace_once(daily,old,new,'daily polygon selector')
 
 map='lib/screens/map_screen.dart'
 replace_once(map,"import '../services/app_settings_service.dart';",
-"import '../services/app_settings_service.dart';\nimport '../services/work_area_store.dart';",'map imports')
-replace_once(map,"            mapKey: _mapKey,\n",
+"import '../services/app_settings_service.dart';\nimport '../services/work_area_store.dart';\nimport 'work_area_editor_screen.dart';",'map imports')
+replace_once(map,"      appBar: AppBar(title: Text(strings.smartMap)),",
+"      appBar: AppBar(title: Text(strings.smartMap), actions: [IconButton(\n        tooltip: 'مدیریت محدوده‌های کاری', icon: const Icon(Icons.layers_outlined),\n        onPressed: () async { await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WorkAreaManagerScreen())); if (mounted) setState(() {}); },\n      )]),",'map manager entry point')
+replace_once(map,"          mapKey: _mapKey, controller: _controller,\n",
 "            controller: _controller,\n            polygons: WorkAreaStore.all().map((area) => NeshanPolygon(\n              id: area.id,\n              coordinates: area.points.map((point) => LatLng(point.latitude, point.longitude)).toList(),\n              fillColor: area.id == WorkAreaStore.todayId ? AppColors.primaryTeal : AppColors.accentOrange,\n              fillOpacity: area.id == WorkAreaStore.todayId ? 0.24 : 0.10,\n              strokeColor: area.id == WorkAreaStore.todayId ? AppColors.primaryTeal : AppColors.accentOrange,\n              strokeWidth: area.id == WorkAreaStore.todayId ? 3 : 2,\n            )).toList(),\n            config: NeshanMapConfig(",'map polygon overlays')
 print('Integrated polygon selector and map overlays.')
