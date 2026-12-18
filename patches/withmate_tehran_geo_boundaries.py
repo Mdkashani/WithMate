@@ -5,7 +5,7 @@ import sys
 import urllib.request
 
 root = Path(sys.argv[1])
-url = "https://raw.githubusercontent.com/sadegh-khan/tehran-map-geojson/main/tehran_districts_area_map.geojson"
+url = "https://raw.githubusercontent.com/sadegh-khan/tehran-map-geojson/ff4ef303515e0185e333f0a66497d646852c2e3a/tehran_districts_area_map.geojson"
 asset = root / "assets/geo/tehran_neighborhoods.geojson"
 asset.parent.mkdir(parents=True, exist_ok=True)
 request = urllib.request.Request(url, headers={"User-Agent": "WithMate/1.0"})
@@ -22,6 +22,18 @@ if len(features) < 300 or districts != set(range(1, 23)):
     raise SystemExit("Tehran GeoJSON validation failed: %d features, districts=%s" % (len(features), sorted(districts)))
 data["features"] = features
 asset.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+source_note = asset.parent / "SOURCE.md"
+source_note.write_text(
+    "# Tehran neighborhood boundaries\\n\\n"
+    "Source: https://github.com/sadegh-khan/tehran-map-geojson\\n"
+    "File: tehran_districts_area_map.geojson\\n"
+    "Pinned source commit: ff4ef303515e0185e333f0a66497d646852c2e3a\\n"
+    "The source repository describes 373 Tehran neighborhoods and 22 municipal districts. "
+    "Its data history is from 2020; compare against current Tehran Municipality GIS before "
+    "treating boundary edges as authoritative.\\n",
+    encoding="utf-8",
+)
 
 pubspec = root / "pubspec.yaml"
 lines = pubspec.read_text(encoding="utf-8").splitlines()
