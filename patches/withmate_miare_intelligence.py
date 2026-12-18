@@ -619,3 +619,251 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "display acceptance countdown in bubble")
 
 print("Integrated acceptance-deadline extraction and a live countdown in the floating bubble.")
+
+
+# Persist offer lifecycle events without changing any Hive TypeAdapter schema.
+replace_once("lib/services/app_settings_service.dart",
+"""  // ---- Current trip destination (real, geocoded from an accessibility-""",
+"""  static List<Map<String, dynamic>> miareOfferHistory() {
+    final raw = _box.get('miareOfferHistory');
+    if (raw is! List) return const [];
+    return raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList(growable: false);
+  }
+
+  static Future<void> recordMiareOffer({
+    required String id, required String status,
+    String? origin, String? destination, List<String>? destinations,
+    String? fare, String? reason,
+  }) async {
+    final events = miareOfferHistory().map((v) => Map<String, dynamic>.from(v)).toList();
+    final index = events.indexWhere((v) => v['id'] == id);
+    final now = DateTime.now().toIso8601String();
+    final update = <String, dynamic>{
+      'id': id, 'status': status, 'updatedAt': now,
+      if (origin != null) 'origin': origin,
+      if (destination != null) 'destination': destination,
+      if (destinations != null) 'destinations': destinations,
+      if (fare != null) 'fare': fare,
+      if (reason != null) 'reason': reason,
+    };
+    if (index >= 0) {
+      events[index] = {...events[index], ...update};
+    } else {
+      events.add({'createdAt': now, ...update});
+    }
+    if (events.length > 300) events.removeRange(0, events.length - 300);
+    await _box.put('miareOfferHistory', events);
+  }
+
+  static Future<void> updateLatestMiareOfferStatus({
+    required String id, required String status, String? reason,
+  }) async {
+    if (id.isEmpty) return;
+    await recordMiareOffer(id: id, status: status, reason: reason);
+  }
+
+  // ---- Current trip destination (real, geocoded from an accessibility-""",
+"persist Miare offer lifecycle history")
+
+# The analysis medal is not proof of acceptance. Hold the candidate Trip until
+# Miare confirms completion; rejection clears it and remains in RejectedTrip.
+replace_once("lib/services/trip_session_service.dart",
+"""  String? _destinationText;""",
+"""  String? _destinationText;
+  Trip? _pendingDirectTrip;
+  bool _directOfferAccepted = false;
+  bool _directOfferCompleted = false;""",
+"pending direct offer lifecycle fields")
+replace_once("lib/services/trip_session_service.dart",
+"""  void beginDirectOffer({required String originText, required String fareText}) {
+    final fare = TripOfferCalculator.parseFare(fareText);""",
+"""  void beginDirectOffer({required String originText, required String fareText}) {
+    _pendingDirectTrip = null;
+    _directOfferAccepted = false;
+    _directOfferCompleted = false;
+    final fare = TripOfferCalculator.parseFare(fareText);""",
+"reset pending offer on new offer")
+replace_once("lib/services/trip_session_service.dart",
+"""    await DatabaseService.addTrip(trip);
+    _tripRankedController.add(trip);
+    _reset();""",
+"""    _pendingDirectTrip = trip;
+    _tripRankedController.add(trip);
+    if (_directOfferCompleted) await completeDirectOffer();""",
+"defer direct trip persistence until completion")
+replace_once("lib/services/trip_session_service.dart",
+"""  static String _normalizeDigits(String input) {""",
+"""  void acceptDirectOffer() {
+    _directOfferAccepted = true;
+  }
+
+  Future<void> completeDirectOffer() async {
+    _directOfferCompleted = true;
+    final trip = _pendingDirectTrip;
+    if (trip == null) return;
+    await DatabaseService.addTrip(trip);
+    _pendingDirectTrip = null;
+    _reset();
+  }
+
+  static String _normalizeDigits(String input) {""",
+"add accepted and completed lifecycle methods")
+replace_once("lib/services/trip_session_service.dart",
+"""  void _reset() {
+    _phase = _SessionPhase.idle;""",
+"""  void _reset() {
+    _pendingDirectTrip = null;
+    _directOfferAccepted = false;
+    _directOfferCompleted = false;
+    _phase = _SessionPhase.idle;""",
+"clear pending direct trip after final status")
+
+# Add status heuristics only for explicit Miare delivery-progress labels.
+replace_once("lib/services/miare_offer_text_parser.dart",
+"""  static List<String> destinations(String raw) => raw""",
+"""  static String? detectStatus(Iterable<String> blocks) {
+    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\\\\s+'), ' ');
+    if (RegExp(r'(سفر با موفقیت تحویل شد|تحویل نهایی انجام شد|پایان سفر|اتمام سفر|تحویل شد)').hasMatch(text)) {
+      return 'completed';
+    }
+    if (RegExp(r'(برم تحویل بدهم|رسیدم به مبدأ|رسیدم به مبدا|در مسیر فروشگاه|حرکت به سمت مبدأ|حرکت به سمت مبدا|سفر در حال انجام)').hasMatch(text)) {
+      return 'accepted';
+    }
+    return null;
+  }
+
+  static List<String> destinations(String raw) => raw""",
+"detect Miare accepted and completed states")
+
+# Add one active offer id in the accessibility/background isolate.
+replace_once("lib/main.dart",
+"""String? _lastOfferFingerprint;""",
+"""String? _activeMiareOfferId;
+String? _lastOfferFingerprint;""",
+"active Miare offer id")
+replace_once("lib/main.dart",
+"""  if (appPackage == neshanPackage) {
+      // Neshan itself:""",
+"""  if (appPackage == neshanPackage) {
+      // Neshan itself:""",
+"keep Neshan parsing anchor")
+replace_once("lib/main.dart",
+"""    if (learning.isLearned(appPackage)) {""",
+"""    if (appPackage == 'ir.miare.courier') {
+      final status = MiareOfferTextParser.detectStatus(blocks.map((b) => b.text));
+      if (status != null && _activeMiareOfferId != null) {
+        await AppSettingsService.updateLatestMiareOfferStatus(
+          id: _activeMiareOfferId!, status: status,
+        );
+        if (status == 'accepted') {
+          TripSessionService.instance.acceptDirectOffer();
+          FlutterOverlayWindow.shareData({'type': 'offerAccepted'});
+        } else if (status == 'completed') {
+          await TripSessionService.instance.completeDirectOffer();
+          FlutterOverlayWindow.shareData({'type': 'offerCompleted'});
+        }
+        return;
+      }
+    }
+
+    if (learning.isLearned(appPackage)) {""",
+"track Miare acceptance and completion from screen transitions")
+replace_once("lib/main.dart",
+"""  _lastOfferFingerprint = fingerprint;
+  _lastOfferProcessedAt = now;""",
+"""  _lastOfferFingerprint = fingerprint;
+  _lastOfferProcessedAt = now;
+  _activeMiareOfferId = now.microsecondsSinceEpoch.toString();
+  await AppSettingsService.recordMiareOffer(
+    id: _activeMiareOfferId!,
+    status: 'offered',
+    origin: origin,
+    destination: label,
+    destinations: stops,
+    fare: fare,
+  );""",
+"record incoming Miare offer")
+replace_once("lib/main.dart",
+"""      case 'rejectOffer':
+        _offerGeneration++;
+        TripSessionService.instance.rejectCurrentOffer(data['reason'] as String);
+        break;""",
+"""      case 'rejectOffer':
+        _offerGeneration++;
+        if (_activeMiareOfferId != null) {
+          AppSettingsService.updateLatestMiareOfferStatus(
+            id: _activeMiareOfferId!, status: 'rejected',
+            reason: data['reason'] as String?,
+          );
+        }
+        TripSessionService.instance.rejectCurrentOffer(data['reason'] as String);
+        break;""",
+"record rejected Miare offer")
+
+# Keep the countdown and quick-reject active after analysis; only acceptance
+# ends the acceptance timer. Analysis rank is not an accepted trip.
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _acceptanceSeconds = null;
+        });
+        _acceptanceTimer?.cancel();
+        break;""",
+"""        });
+        break;""",
+"do not stop acceptance timer when analysis finishes")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  bool _showRejectReasons = false;""",
+"""  bool _showRejectReasons = false;
+  bool _offerAccepted = false;""",
+"overlay acceptance state")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _rank = null;
+        });
+        _startAcceptanceCountdown""",
+"""          _rank = null;
+          _offerAccepted = false;
+        });
+        _startAcceptanceCountdown""",
+"reset acceptance state for new offer")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""      case 'dailyWorkArea':""",
+"""      case 'offerAccepted':
+        _acceptanceTimer?.cancel();
+        setState(() { _offerAccepted = true; _acceptanceSeconds = null; });
+        break;
+      case 'offerCompleted':
+        _acceptanceTimer?.cancel();
+        setState(() {
+          _destination = null; _fare = null; _etaMinutes = null;
+          _distanceKm = null; _rank = null; _acceptanceSeconds = null;
+          _offerAccepted = false;
+        });
+        break;
+      case 'dailyWorkArea':""",
+"receive accepted and completed offer state")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                    acceptanceSeconds: _acceptanceSeconds,
+                    rank: _rank,""",
+"""                    acceptanceSeconds: _acceptanceSeconds,
+                    offerAccepted: _offerAccepted,
+                    rank: _rank,""",
+"pass accepted status to bubble")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final int? acceptanceSeconds;
+  final TripRank? rank;""",
+"""  final int? acceptanceSeconds;
+  final bool offerAccepted;
+  final TripRank? rank;""",
+"bubble accepted field")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    this.acceptanceSeconds,
+    required this.rank,""",
+"""    this.acceptanceSeconds,
+    this.offerAccepted = false,
+    required this.rank,""",
+"bubble accepted constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""              if (hasData && rank == null)""",
+"""              if (hasData && !offerAccepted)""",
+"keep quick reject visible until accepted")
+
+print("Added local offer history and deferred completed-trip persistence until Miare completion.")
