@@ -1278,7 +1278,7 @@ replace_once("lib/services/memory_service.dart",
 # Make the missing cost-profile state explicit on the end-of-day summary.
 replace_once("lib/screens/end_of_day_screen.dart",
 """                  _Row(label: strings.netAfterDeductions, value: s.netIncome.toInt().toString() + ' ' + strings.toman),""",
-"""                  _Row(label: strings.netAfterDeductions, value: '\${s.netIncome.toInt()} \${strings.toman}'),
+"""                  _Row(label: strings.netAfterDeductions, value: s.netIncome.toInt().toString() + ' ' + strings.toman),
                   if (!AppSettingsService.hasVehicleCostProfile)
                     const Padding(
                       padding: EdgeInsets.only(top: 6),
