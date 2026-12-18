@@ -277,7 +277,7 @@ replace_once("lib/screens/daily_questions_screen.dart",
             for (final polygon in area.polygons) {
               if (polygon.isEmpty || polygon.first.length < 4) continue;
               polygons.add(NeshanPolygon(
-                id: 'miare-area-\\\${index++}',
+                id: 'miare-area-$index',
                 coordinates: polygon.first,
                 fillColor: AppColors.primaryTeal,
                 fillOpacity: 0.18,
@@ -285,6 +285,7 @@ replace_once("lib/screens/daily_questions_screen.dart",
                 strokeWidth: 2,
                 strokeOpacity: 0.95,
               ));
+              index++;
             }
           }
           if (count > 0 && polygons.isNotEmpty) {
@@ -379,13 +380,14 @@ replace_once("lib/overlay/profitability_overlay.dart",
         for (final polygon in area.polygons) {
           if (polygon.isEmpty || polygon.first.length < 4) continue;
           polygons.add(NeshanPolygon(
-            id: 'overlay-area-\\\${index++}',
+            id: 'overlay-area-$index',
             coordinates: polygon.first,
             fillColor: AppColors.primaryTeal,
             fillOpacity: 0.18,
             strokeColor: AppColors.primaryTeal,
             strokeWidth: 2,
           ));
+          index++;
         }
       }
       if (!mounted) return;
