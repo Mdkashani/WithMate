@@ -19,6 +19,8 @@ class DailyWorkAreaRegressionTests(unittest.TestCase):
         self.assertIn("'todayWorkAreaDate'", self.settings)
         self.assertIn('static GeoPoint? todayWorkAreaCoords()', self.settings)
         self.assertIn("_box.get('todayWorkAreaDate') != _todayKey()", self.settings)
+        self.assertIn("_box.delete('currentTripDestLat')", self.settings)
+        self.assertIn('AppSettingsService.clearCurrentTripRoute()', self.daily)
         self.assertIn("'lastLat'", self.settings)
 
     def test_morning_area_question_geocodes_and_previews_the_selected_area(self):
