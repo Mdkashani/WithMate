@@ -942,7 +942,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "pass GPS match to mini-map")
 replace_once("lib/overlay/profitability_overlay.dart",
 """  final String? insightBestArea;
-  // Always passed from the parent""",
+  // Always passed from the parent - build() below decides whether the ✕""",
 """  final String? insightBestArea;
   final String? workAreaName;
   final LatLng? workAreaCenter;
@@ -950,7 +950,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
   final bool? workAreaMatch;
   final String? workAreaDetectedNeighborhood;
   final String mapKey;
-  // Always passed from the parent""",
+  // Always passed from the parent - build() below decides whether the ✕""",
 "bubble GPS match fields")
 replace_once("lib/overlay/profitability_overlay.dart",
 """    this.insightBestArea,
