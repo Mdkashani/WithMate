@@ -1559,15 +1559,13 @@ replace_once("lib/overlay/profitability_overlay.dart",
       case 'additionalRouteDetected':""",
 "receive Miare area capacity snapshot")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,
-                    mapKey: _mapKey,""",
+"""workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,""",
 """                    workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,
                     capacityStatus: _capacityStatus,
                     areaGuaranteeIncome: _areaGuaranteeIncome,
                     areaExtraIncome: _areaExtraIncome,
                     areaMinimumFare: _areaMinimumFare,
-                    freeShiftHours: _freeShiftHours,
-                    mapKey: _mapKey,""",
+                    freeShiftHours: _freeShiftHours,""",
 "pass capacity snapshot to bubble")
 replace_once("lib/overlay/profitability_overlay.dart",
 """  final String? workAreaDetectedNeighborhood;
