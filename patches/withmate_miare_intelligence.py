@@ -736,8 +736,8 @@ replace_once("lib/overlay/profitability_overlay.dart",
         break;""",
 "do not stop acceptance timer when analysis finishes")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""  bool _showRejectReasons = false;""",
-"""  bool _showRejectReasons = false;
+"""  OverlayPanelMode _mode = OverlayPanelMode.bubble;""",
+"""  OverlayPanelMode _mode = OverlayPanelMode.bubble;
   bool _offerAccepted = false;""",
 "overlay acceptance state")
 replace_once("lib/overlay/profitability_overlay.dart",
