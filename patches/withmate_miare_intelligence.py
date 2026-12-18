@@ -792,15 +792,6 @@ print("Added local offer history and deferred completed-trip persistence until M
 
 # Keep the mini-map within the floating card and stop its timer on explicit rejection.
 replace_once("lib/overlay/profitability_overlay.dart",
-"""      _showRejectReasons = false;
-      _destination = null;""",
-"""      _acceptanceTimer?.cancel();
-      _showRejectReasons = false;
-      _offerAccepted = false;
-      _acceptanceSeconds = null;
-      _destination = null;""",
-"clear countdown after rejection")
-replace_once("lib/overlay/profitability_overlay.dart",
 """      width: 190,
       padding: const EdgeInsets.all(AppSpacing.sm),""",
 """      width: 220,
@@ -1794,3 +1785,25 @@ replace_once("lib/services/tehran_geo_service.dart",
     }).toList(growable: false);""",
 "avoid false neighborhood matches for Miare area names")
 
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  void _rejectTap(String reason) {
+    FlutterOverlayWindow.shareData""",
+"""  void _rejectTap(String reason) {
+    _acceptanceTimer?.cancel();
+    FlutterOverlayWindow.shareData""",
+"cancel acceptance timer on rejection")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""      _destination = null;
+      _fare = null;
+      _etaMinutes = null;
+      _distanceKm = null;
+      _rank = null;""",
+"""      _acceptanceSeconds = null;
+      _offerAccepted = false;
+      _destination = null;
+      _fare = null;
+      _etaMinutes = null;
+      _distanceKm = null;
+      _rank = null;""",
+"clear countdown state on rejection")
