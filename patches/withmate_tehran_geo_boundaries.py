@@ -5,7 +5,7 @@ import sys
 import urllib.request
 
 root = Path(sys.argv[1])
-url = "https://raw.githubusercontent.com/sadegh-khan/tehran-map-geojson/ff4ef303515e0185e333f0a66497d646852c2e3a/tehran_districts_area_map.geojson"
+url = "https://raw.githubusercontent.com/mjalalimanesh/tehran-districts-neighborhoods-map-geojson/dc8fa519061f108fd63fba79f8bd73a2bf9fa69e/tehran_neighborhoods_376.geojson"
 asset = root / "assets/geo/tehran_neighborhoods.geojson"
 asset.parent.mkdir(parents=True, exist_ok=True)
 request = urllib.request.Request(url, headers={"User-Agent": "WithMate/1.0"})
@@ -16,6 +16,7 @@ for feature in data.get("features", []):
     props, geometry = feature.get("properties") or {}, feature.get("geometry") or {}
     name, district = str(props.get("name") or "").strip(), str(props.get("mantaghe") or "").strip()
     if name and district.isdigit() and 1 <= int(district) <= 22 and geometry.get("type") in ("Polygon", "MultiPolygon") and geometry.get("coordinates"):
+        props["mantaghe"] = int(district)
         features.append(feature)
         districts.add(int(district))
 if len(features) < 300 or districts != set(range(1, 23)):
@@ -26,13 +27,14 @@ asset.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), en
 source_note = asset.parent / "SOURCE.md"
 source_note.write_text("""# Tehran neighborhood boundaries
 
-Source: https://github.com/sadegh-khan/tehran-map-geojson
-File: tehran_districts_area_map.geojson
-Pinned source commit: ff4ef303515e0185e333f0a66497d646852c2e3a
+Source: https://github.com/mjalalimanesh/tehran-districts-neighborhoods-map-geojson
+File: tehran_neighborhoods_376.geojson
+Pinned source commit: dc8fa519061f108fd63fba79f8bd73a2bf9fa69e
 
-The source repository describes 373 Tehran neighborhoods and 22 municipal districts.
-Its data history is from 2020; compare against current Tehran Municipality GIS before
-treating boundary edges as authoritative.
+The source includes neighborhood polygons and a municipal district number for each feature.
+The source README warns that some neighborhood boundaries may differ from the latest map.tehran.ir.
+The source data history is from 2020; treat boundary-edge classifications as provisional until
+compared with the current Tehran Municipality GIS layers.
 """, encoding="utf-8")
 
 pubspec = root / "pubspec.yaml"
