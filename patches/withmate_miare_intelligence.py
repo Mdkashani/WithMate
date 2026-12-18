@@ -927,7 +927,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "receive selected-area GPS check")
 replace_once("lib/overlay/profitability_overlay.dart",
 """workAreaPolygons: _workAreaPolygons,
-                    mapKey: _mapKey,""",
+mapKey: _mapKey,""",
 """                    workAreaPolygons: _workAreaPolygons,
                     workAreaMatch: _workAreaMatch,
                     workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,
