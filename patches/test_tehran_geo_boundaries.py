@@ -1,7 +1,8 @@
 import json
+import sys
 import unittest
 from pathlib import Path
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 class TehranBoundaryTests(unittest.TestCase):
     def test_geojson_has_all_22_districts(self):
         path = ROOT / "assets/geo/tehran_neighborhoods.geojson"
