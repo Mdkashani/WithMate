@@ -918,10 +918,12 @@ replace_once("lib/overlay/profitability_overlay.dart",
   String? _workAreaDetectedNeighborhood;""",
 "overlay GPS-vs-selected-area state")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""_rank = null;""",
-"""_workAreaMatch = data['workAreaMatch'] as bool?;
-_workAreaDetectedNeighborhood = data['workAreaDetectedNeighborhood'] as String?;
-_rank = null;""",
+"""case 'tripFields':
+        setState(() {""",
+"""case 'tripFields':
+        setState(() {
+          _workAreaMatch = data['workAreaMatch'] as bool?;
+          _workAreaDetectedNeighborhood = data['workAreaDetectedNeighborhood'] as String?;""",
 "receive selected-area GPS check")
 replace_once("lib/overlay/profitability_overlay.dart",
 """workAreaPolygons: _workAreaPolygons,
