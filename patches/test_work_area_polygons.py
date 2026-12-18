@@ -19,4 +19,4 @@ class WorkAreaPolygonIntegrationTests(unittest.TestCase):
         s=(ROOT/'lib/screens/map_screen.dart').read_text(encoding='utf-8')
         self.assertIn('polygons: WorkAreaStore.all().map',s)
         self.assertIn('WorkAreaStore.todayId',s)
-if __name__=='__main__': unittest.main()
+if __name__=='__main__': unittest.main(argv=[sys.argv[0]])
