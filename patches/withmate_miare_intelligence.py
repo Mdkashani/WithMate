@@ -862,3 +862,49 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "keep quick reject visible until accepted")
 
 print("Added local offer history and deferred completed-trip persistence until Miare completion.")
+
+
+# Keep the mini-map within the floating card and stop its timer on explicit rejection.
+replace_once("lib/overlay/profitability_overlay.dart",
+"""      _showRejectReasons = false;
+      _destination = null;""",
+"""      _acceptanceTimer?.cancel();
+      _showRejectReasons = false;
+      _offerAccepted = false;
+      _acceptanceSeconds = null;
+      _destination = null;""",
+"clear countdown after rejection")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""      width: 190,
+      padding: const EdgeInsets.all(AppSpacing.sm),""",
+"""      width: 220,
+      padding: const EdgeInsets.all(AppSpacing.sm),""",
+"fit mini-map inside floating bubble")
+
+# A missing hourly target prevents a recommendation, not recording a completed trip.
+replace_once("lib/services/trip_session_service.dart",
+"""    if (_phase == _SessionPhase.idle || fare == null || goal <= 0 || !goal.isFinite) return;""",
+"""    if (_phase == _SessionPhase.idle || fare == null || !goal.isFinite) return;""",
+"allow completed-trip tracking before goal configuration")
+replace_once("lib/main.dart",
+"""  if (goal <= 0 || !goal.isFinite) {""",
+"""  if (!goal.isFinite) {""",
+"do not discard completed trip tracking when hourly goal is unset")
+
+replace_once("test/miare_intelligence_test.dart",
+"""  group('MiareOfferTextParser', () {
+    test('reads acceptance countdown',""",
+"""  group('MiareOfferTextParser', () {
+    test('detects an accepted Miare trip screen', () {
+      expect(MiareOfferTextParser.detectStatus(['برم تحویل بدهم']), 'accepted');
+    });
+    test('detects a completed Miare trip screen', () {
+      expect(MiareOfferTextParser.detectStatus(['سفر با موفقیت تحویل شد']), 'completed');
+    });
+    test('does not classify a plain offer as accepted', () {
+      expect(MiareOfferTextParser.detectStatus(['انجام میدم', 'مهلت پذیرش ۰۰:۲۵']), isNull);
+    });
+    test('reads acceptance countdown',""",
+"test Miare lifecycle status parsing")
+
+print("Hardened lifecycle handling, timer cleanup, and the compact bubble layout.")
