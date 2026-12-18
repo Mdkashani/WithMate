@@ -108,6 +108,6 @@ replace_once(daily,old,new,'daily polygon selector')
 map='lib/screens/map_screen.dart'
 replace_once(map,"import '../services/app_settings_service.dart';",
 "import '../services/app_settings_service.dart';\nimport '../services/work_area_store.dart';",'map imports')
-replace_once(map,"            controller: _controller,\n            config: NeshanMapConfig(",
+replace_once(map,"            mapKey: _mapKey,\n",
 "            controller: _controller,\n            polygons: WorkAreaStore.all().map((area) => NeshanPolygon(\n              id: area.id,\n              coordinates: area.points.map((point) => LatLng(point.latitude, point.longitude)).toList(),\n              fillColor: area.id == WorkAreaStore.todayId ? AppColors.primaryTeal : AppColors.accentOrange,\n              fillOpacity: area.id == WorkAreaStore.todayId ? 0.24 : 0.10,\n              strokeColor: area.id == WorkAreaStore.todayId ? AppColors.primaryTeal : AppColors.accentOrange,\n              strokeWidth: area.id == WorkAreaStore.todayId ? 3 : 2,\n            )).toList(),\n            config: NeshanMapConfig(",'map polygon overlays')
 print('Integrated polygon selector and map overlays.')
