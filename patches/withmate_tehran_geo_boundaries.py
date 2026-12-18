@@ -73,6 +73,14 @@ if new not in source:
     if old not in source:
         raise SystemExit("Daily map polygon insertion anchor missing")
     daily.write_text(source.replace(old, new, 1), encoding="utf-8")
+daily_source = daily.read_text(encoding="utf-8")
+daily_source = daily_source.replace(
+    "initialZoom: 14,",
+    "initialZoom: _resolvedWorkArea!.districtNumber != null ? 11 : 14,",
+    1,
+)
+daily.write_text(daily_source, encoding="utf-8")
+
 map_file = root / "lib/screens/map_screen.dart"
 map_source = map_file.read_text(encoding="utf-8")
 if "import '../services/work_area_service.dart';" not in map_source:
