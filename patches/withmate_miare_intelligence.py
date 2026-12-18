@@ -607,7 +607,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
             Text(
               acceptanceSeconds == 0
                   ? 'مهلت پذیرش تمام شد'
-                  : 'مهلت پذیرش: \${(acceptanceSeconds! ~/ 60).toString().padLeft(2, '0')}:\${(acceptanceSeconds! % 60).toString().padLeft(2, '0')}',
+                  : 'مهلت پذیرش: ' + (acceptanceSeconds! ~/ 60).toString().padLeft(2, '0') + ':' + (acceptanceSeconds! % 60).toString().padLeft(2, '0'),
               style: TextStyle(
                 color: acceptanceSeconds! <= 10 ? AppColors.errorRed : AppColors.accentOrange,
                 fontSize: 10, fontWeight: FontWeight.bold,
