@@ -25,7 +25,7 @@ class _Boundary {
 class WorkAreaService {
   static List<_Boundary>? _cache;
   static Future<List<_Boundary>>? _pending;
-  static String _norm(String s) => s.replaceAll('ي','ی').replaceAll('ك','ک').replaceAll('\u200c','').replaceAll(RegExp(r'\s+'),'').replaceFirst(RegExp(r'^منطقه'),'');
+  static String _norm(String s) => s.replaceAll('ي','ی').replaceAll('ك','ک').replaceAll('\\u200c','').replaceAllMapped(RegExp(r'[۰-۹]'), (m) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(m[0]!).toString()).replaceAll(RegExp(r'\\s+'),'').replaceFirst(RegExp(r'^منطقه'),'');
   static Future<List<_Boundary>> _load() {
     if (_cache != null) return Future.value(_cache!);
     return _pending ??= () async {
