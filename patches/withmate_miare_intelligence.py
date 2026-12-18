@@ -343,16 +343,6 @@ replace_once("lib/screens/daily_questions_screen.dart",
 
 print("Added a text-only Miare capacity snapshot; color-only states remain unknown rather than guessed.")
 
-replace_once("test/miare_intelligence_test.dart",
-"""    test('does not infer capacity from an area name alone', () {""",
-"""    test('does not mistake no-free-capacity text for available capacity', () {
-      expect(
-        MiareOfferTextParser.parseAreaCapacity(['منطقه پیروزی', 'ظرفیت آزاد ندارد'])?['capacityStatus'],
-        'full',
-      );
-    });
-    test('does not infer capacity from an area name alone', () {""",
-"test full capacity status precedence")
 
 print("Cleared stale area snapshots and labeled municipal boundaries as a fallback.")
 
@@ -765,4 +755,15 @@ replace_once("lib/overlay/profitability_overlay.dart",
 """if (hasData && rank == null)""",
 """if (hasData && !offerAccepted && additionalRouteDestination == null && additionalRouteFare == null)""",
 "keep reject available until accepted")
+replace_once("test/miare_intelligence_test.dart",
+"""    test('detects Miare additional route proposal', () {""",
+"""    test('does not mistake no-free-capacity text for available capacity', () {
+      expect(
+        MiareOfferTextParser.parseAreaCapacity(['منطقه پیروزی', 'ظرفیت آزاد ندارد'])?['capacityStatus'],
+        'full',
+      );
+    });
+    test('detects Miare additional route proposal', () {""",
+"test capacity status precedence")
+
 print("Integrated the Miare work-area map, acceptance timer, capacity observations and offer lifecycle into the expanded overlay.");
