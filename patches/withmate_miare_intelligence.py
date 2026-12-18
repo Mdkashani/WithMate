@@ -416,64 +416,6 @@ replace_once("lib/overlay/profitability_overlay.dart",
                 workAreaPolygons: _workAreaPolygons,
                 mapKey: _mapKey,""",
 "pass area to expanded review")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""  final String? insightBestArea;
-  // Always passed from the parent""",
-"""  final String? insightBestArea;
-  final String? workAreaName;
-  final LatLng? workAreaCenter;
-  final List<NeshanPolygon> workAreaPolygons;
-  final String mapKey;
-  // Always passed from the parent""",
-"bubble area fields")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""    this.insightBestArea,
-    required this.onReject,""",
-"""    this.insightBestArea,
-    this.workAreaName,
-    this.workAreaCenter,
-    this.workAreaPolygons = const [],
-    this.mapKey = '',
-    required this.onReject,""",
-"bubble area constructor")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""          if (hasData) ...[
-            const SizedBox(height: 4),""",
-"""          if (workAreaName != null) ...[
-            const SizedBox(height: 5),
-            Text('منطقه امروز: $workAreaName',
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            SizedBox(
-              width: 204, height: 88,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: mapKey.isNotEmpty && workAreaCenter != null
-                    ? NeshanMap(
-                        mapKey: mapKey,
-                        config: NeshanMapConfig(
-                          initialCenter: workAreaCenter!,
-                          initialZoom: 12.8,
-                          mapType: NeshanMapType.neshanVectorNight,
-                          showPoi: false,
-                          showTraffic: false,
-                          showCurrentLocationButton: false,
-                        ),
-                        polygons: workAreaPolygons,
-                      )
-                    : Container(
-                        color: AppColors.surfaceCard,
-                        alignment: Alignment.center,
-                        child: const Text('نقشه منطقه در دسترس نیست',
-                          style: TextStyle(color: Colors.white54, fontSize: 9)),
-                      ),
-              ),
-            ),
-          ],
-          if (hasData) ...[
-            const SizedBox(height: 4),""",
-"render floating mini-map")
 
 print("Integrated polygon-backed daily selection and compact Neshan mini-map.")
 
