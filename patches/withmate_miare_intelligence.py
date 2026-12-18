@@ -409,15 +409,13 @@ replace_once("lib/overlay/profitability_overlay.dart",
   double? _parseNumber(String? raw) {""",
 "load polygon in overlay isolate")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""                    insightBestArea: _insightBestArea,
-                    onReject: () => setState(() => _showRejectReasons = true),""",
-"""                    insightBestArea: _insightBestArea,
-                    workAreaName: _workAreaName,
-                    workAreaCenter: _workAreaCenter,
-                    workAreaPolygons: _workAreaPolygons,
-                    mapKey: _mapKey,
-                    onReject: () => setState(() => _showRejectReasons = true),""",
-"pass area to bubble")
+"""insightBestArea: _insightBestArea,""",
+"""insightBestArea: _insightBestArea,
+                workAreaName: _workAreaName,
+                workAreaCenter: _workAreaCenter,
+                workAreaPolygons: _workAreaPolygons,
+                mapKey: _mapKey,""",
+"pass area to expanded review")
 replace_once("lib/overlay/profitability_overlay.dart",
 """  final String? insightBestArea;
   // Always passed from the parent""",
