@@ -908,3 +908,139 @@ replace_once("test/miare_intelligence_test.dart",
 "test Miare lifecycle status parsing")
 
 print("Hardened lifecycle handling, timer cleanup, and the compact bubble layout.")
+
+
+# Compare the rider's real GPS with the selected morning Miare area, without
+# ever replacing the chosen area with GPS-derived location.
+replace_once("lib/services/tehran_geo_service.dart",
+"""  TehranGeoMatch? findAt(double lat, double lng) {""",
+"""  bool isInsideNamedArea(String name, double lat, double lng) =>
+      findByName(name).any((area) => area.contains(lat, lng));
+
+  TehranGeoMatch? findAt(double lat, double lng) {""",
+"named area point-in-polygon comparison")
+
+replace_once("lib/services/trip_session_service.dart",
+"""      area: originText + ' → ' + destinationText,""",
+"""      area: AppSettingsService.todayWorkAreaName() ?? originText,""",
+"store selected work area as trip analytics area")
+
+replace_once("lib/services/app_settings_service.dart",
+"""    String? fare, String? reason,
+  }) async {""",
+"""    String? fare, String? reason, String? area,
+  }) async {""",
+"offer history area field")
+replace_once("lib/services/app_settings_service.dart",
+"""      if (fare != null) 'fare': fare,
+      if (reason != null) 'reason': reason,""",
+"""      if (fare != null) 'fare': fare,
+      if (reason != null) 'reason': reason,
+      if (area != null) 'area': area,""",
+"persist selected work area in offer history")
+replace_once("lib/main.dart",
+"""    fare: fare,
+  );""",
+"""    fare: fare,
+    area: AppSettingsService.todayWorkAreaName(),
+  );""",
+"record selected area with offer history")
+
+# Route/offer calculations still use the real GPS for pickup distance. This
+# separate check only classifies whether that GPS fix lies inside the selected
+# Miare work-area polygon.
+replace_once("lib/main.dart",
+"""String? _lastOfferFingerprint;""",
+"""String? _lastOfferFingerprint;""",
+"keep offer fingerprint anchor")
+replace_once("lib/main.dart",
+"""  if (generation != _offerGeneration) return;
+  final orderedDestinationTexts = (routeInfo['orderedDestinations'] as List?)""",
+"""  if (generation != _offerGeneration) return;
+  routeInfo.addAll(await _evaluateSelectedWorkAreaGps());
+  final orderedDestinationTexts = (routeInfo['orderedDestinations'] as List?)""",
+"add independent selected-area GPS comparison")
+replace_once("lib/main.dart",
+"""/// Resolves every stop in the given order and requests each real Neshan leg.""",
+"""Future<Map<String, dynamic>> _evaluateSelectedWorkAreaGps() async {
+  final selectedName = AppSettingsService.todayWorkAreaName();
+  if (selectedName == null || selectedName.trim().isEmpty) return {};
+  final gps = await LocationService.getCurrentPositionIfPermitted();
+  if (gps == null) return {'workAreaGpsStatus': 'unavailable'};
+  try {
+    final geo = await TehranGeoService.load();
+    final match = geo.findAt(gps.latitude, gps.longitude);
+    final inside = geo.isInsideNamedArea(selectedName, gps.latitude, gps.longitude);
+    return {
+      'workAreaGpsStatus': inside ? 'inside' : 'outside',
+      'workAreaMatch': inside,
+      if (match != null) 'workAreaDetectedNeighborhood': match.neighborhood.name,
+      if (match?.districtNumber != null) 'workAreaDetectedDistrict': match!.districtNumber,
+      'workAreaBoundaryAmbiguous': match?.ambiguous ?? false,
+    };
+  } catch (_) {
+    return {'workAreaGpsStatus': 'boundary_unavailable'};
+  }
+}
+
+/// Resolves every stop in the given order and requests each real Neshan leg.""",
+"selected work-area GPS evaluation helper")
+
+# Show a clear warning when the rider's physical position is outside the
+# chosen work area; do not silently change the selected work area.
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  List<NeshanPolygon> _workAreaPolygons = const [];""",
+"""  List<NeshanPolygon> _workAreaPolygons = const [];
+  bool? _workAreaMatch;
+  String? _workAreaDetectedNeighborhood;""",
+"overlay GPS-vs-selected-area state")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
+          _rank = null;""",
+"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
+          _workAreaMatch = data['workAreaMatch'] as bool?;
+          _workAreaDetectedNeighborhood = data['workAreaDetectedNeighborhood'] as String?;
+          _rank = null;""",
+"receive selected-area GPS check")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                    workAreaPolygons: _workAreaPolygons,
+                    mapKey: _mapKey,""",
+"""                    workAreaPolygons: _workAreaPolygons,
+                    workAreaMatch: _workAreaMatch,
+                    workAreaDetectedNeighborhood: _workAreaDetectedNeighborhood,
+                    mapKey: _mapKey,""",
+"pass GPS match to mini-map")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final List<NeshanPolygon> workAreaPolygons;
+  final String mapKey;""",
+"""  final List<NeshanPolygon> workAreaPolygons;
+  final bool? workAreaMatch;
+  final String? workAreaDetectedNeighborhood;
+  final String mapKey;""",
+"bubble GPS match fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    this.workAreaPolygons = const [],
+    this.mapKey = '',""",
+"""    this.workAreaPolygons = const [],
+    this.workAreaMatch,
+    this.workAreaDetectedNeighborhood,
+    this.mapKey = '',""",
+"bubble GPS match constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"""          if (workAreaMatch == false) ...[
+            const SizedBox(height: 3),
+            Text(
+              workAreaDetectedNeighborhood == null
+                  ? 'موقعیت فعلی خارج از محدوده کاری انتخاب‌شده است'
+                  : 'GPS در $workAreaDetectedNeighborhood است؛ خارج از محدوده انتخابی',
+              style: const TextStyle(color: AppColors.accentOrange, fontSize: 9),
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+            ),
+          ],
+          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"show GPS outside selected work area warning")
+
+print("Added selected-area versus live-GPS comparison and area-based trip analytics.")
