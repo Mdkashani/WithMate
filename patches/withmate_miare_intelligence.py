@@ -648,7 +648,7 @@ replace_once("lib/services/trip_session_service.dart",
 replace_once("lib/services/miare_offer_text_parser.dart",
 """  static List<String> destinations(String raw) => raw""",
 """  static String? detectStatus(Iterable<String> blocks) {
-    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\s+'), ' ');
+    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\\s+'), ' ');
     if (RegExp(r'(سفر با موفقیت تحویل شد|تحویل نهایی انجام شد|پایان سفر|اتمام سفر|تحویل شد)').hasMatch(text)) {
       return 'completed';
     }
@@ -1015,7 +1015,7 @@ print("Added geofence import and safe handling for areas without a matched polyg
 replace_once("lib/services/miare_offer_text_parser.dart",
 """  static String? detectStatus(Iterable<String> blocks) {""",
 """  static bool isAdditionalRouteOffer(Iterable<String> blocks) {
-    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\s+'), ' ');
+    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\\s+'), ' ');
     return text.contains('قبول مسیر دیگر از مجموعه فعلی') ||
         (text.contains('اضافه می‌کنم') && text.contains('رد پیشنهاد'));
   }
@@ -1447,7 +1447,7 @@ replace_once("lib/services/miare_offer_text_parser.dart",
 """  static bool isAdditionalRouteOffer(Iterable<String> blocks) {""",
 """  static Map<String, dynamic>? parseAreaCapacity(Iterable<String> blocks) {
     final raw = blocks.join(' ');
-    final text = normalizeDigits(raw).replaceAll('٬', '').replaceAll(',', '').replaceAll(RegExp(r'\s+'), ' ');
+    final text = normalizeDigits(raw).replaceAll('٬', '').replaceAll(',', '').replaceAll(RegExp(r'\\s+'), ' ');
     const areas = [
       'اندرزگو', 'سعادت آباد', 'فاطمی', 'نیاوران', 'ونک', 'دریاچه چیتگر',
       'پونک', 'شهران', 'فردوس', 'صادقیه', 'عباس آباد', 'استاد معین',
