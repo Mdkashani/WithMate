@@ -225,3 +225,256 @@ void main() {
 '''
 (root / "test/miare_intelligence_test.dart").write_text(tests, encoding="utf-8")
 print("Added TehranGeoService and MiareOfferTextParser with focused unit tests.")
+
+
+# Connect named Miare areas to the daily map and compact floating mini-map.
+def replace_once(path, old, new, label):
+    p = root / path
+    source = p.read_text(encoding="utf-8")
+    if new in source: return
+    if old not in source: raise SystemExit(f"Missing integration anchor: {label} ({path})")
+    p.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+# A Miare zone may span multiple adjacent municipal neighborhoods.
+p = root / "lib/services/tehran_geo_service.dart"
+s = p.read_text(encoding="utf-8")
+s = s.replace(
+"""    return neighborhoods.where((a) => normalizeName(a.name) == name).toList(growable: false);""",
+"""    return neighborhoods.where((a) {
+      final candidate = normalizeName(a.name);
+      return candidate == name || candidate.startsWith(name) || name.startsWith(candidate);
+    }).toList(growable: false);"""
+)
+p.write_text(s, encoding="utf-8")
+
+replace_once("lib/screens/daily_questions_screen.dart",
+"""import '../services/work_area_service.dart';""",
+"""import '../services/work_area_service.dart';
+import '../services/tehran_geo_service.dart';
+import 'package:flutter_overlay_window/flutter_overlay_window.dart';""",
+"daily work-area geo imports")
+replace_once("lib/screens/daily_questions_screen.dart",
+"""  WorkAreaSelection? _resolvedWorkArea;
+  bool _resolvingWorkArea = false;""",
+"""  WorkAreaSelection? _resolvedWorkArea;
+  List<NeshanPolygon> _workAreaPolygons = const [];
+  bool _resolvingWorkArea = false;""",
+"daily polygon state")
+replace_once("lib/screens/daily_questions_screen.dart",
+"""    try {
+      final gps = await LocationService.getCurrentPosition();""",
+"""    try {
+      // Prefer a named Miare polygon; this is independent of the rider's GPS.
+      try {
+        final geo = await TehranGeoService.load();
+        final areas = geo.findByName(requested);
+        if (areas.isNotEmpty) {
+          final polygons = <NeshanPolygon>[];
+          var latSum = 0.0, lngSum = 0.0, count = 0, index = 0;
+          for (final area in areas) {
+            final center = area.approximateCenter;
+            latSum += center.latitude; lngSum += center.longitude; count++;
+            for (final polygon in area.polygons) {
+              if (polygon.isEmpty || polygon.first.length < 4) continue;
+              polygons.add(NeshanPolygon(
+                id: 'miare-area-\\\${index++}',
+                coordinates: polygon.first,
+                fillColor: AppColors.primaryTeal,
+                fillOpacity: 0.18,
+                strokeColor: AppColors.primaryTeal,
+                strokeWidth: 2,
+                strokeOpacity: 0.95,
+              ));
+            }
+          }
+          if (count > 0 && polygons.isNotEmpty) {
+            if (!mounted) return;
+            setState(() {
+              _resolvedWorkArea = WorkAreaSelection(
+                name: requested, latitude: latSum / count, longitude: lngSum / count,
+              );
+              _workAreaPolygons = polygons;
+            });
+            return;
+          }
+        }
+      } catch (_) {
+        // Non-Tehran cities and unmatched Miare areas fall back to Neshan search.
+      }
+      final gps = await LocationService.getCurrentPosition();""",
+"resolve Miare polygon before text geocoding")
+replace_once("lib/screens/daily_questions_screen.dart",
+"""onChanged: (_) => setState(() { _resolvedWorkArea = null; _workAreaError = null; }),""",
+"""onChanged: (_) => setState(() {
+                    _resolvedWorkArea = null; _workAreaPolygons = const []; _workAreaError = null;
+                  }),""",
+"clear stale selected polygon")
+replace_once("lib/screens/daily_questions_screen.dart",
+"""                          initialZoom: 14,
+                        ),
+                      ),""",
+"""                          initialZoom: 14,
+                          showCurrentLocationButton: false,
+                          showPoi: false,
+                        ),
+                        polygons: _workAreaPolygons,
+                      ),""",
+"draw polygon in daily work-area preview")
+replace_once("lib/screens/daily_questions_screen.dart",
+"""    await AppSettingsService.setTodayWorkArea(
+      name: _areaController.text.trim(),
+      lat: workArea.latitude,
+      lng: workArea.longitude,
+    );""",
+"""    await AppSettingsService.setTodayWorkArea(
+      name: _areaController.text.trim(),
+      lat: workArea.latitude,
+      lng: workArea.longitude,
+    );
+    await FlutterOverlayWindow.shareData({
+      'type': 'dailyWorkArea',
+      'name': _areaController.text.trim(),
+      'lat': workArea.latitude,
+      'lng': workArea.longitude,
+    });""",
+"send daily work area to floating overlay")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""import 'package:flutter_overlay_window/flutter_overlay_window.dart';""",
+"""import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import 'package:neshan_maps_flutter/map.dart';
+import 'package:latlong2/latlong.dart';
+import '../services/tehran_geo_service.dart';""",
+"overlay map imports")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  double _hourlyGoal = 150000;""",
+"""  double _hourlyGoal = 150000;
+  static const _mapKey = String.fromEnvironment('NESHAN_WEB_MAP_KEY');
+  String? _workAreaName;
+  LatLng? _workAreaCenter;
+  List<NeshanPolygon> _workAreaPolygons = const [];""",
+"overlay area state")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""      case 'hourlyGoal':""",
+"""      case 'dailyWorkArea':
+        _loadDailyWorkArea(data!);
+        break;
+      case 'hourlyGoal':""",
+"receive selected work area")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  double? _parseNumber(String? raw) {""",
+"""  Future<void> _loadDailyWorkArea(Map<String, dynamic> data) async {
+    final name = data['name']?.toString().trim() ?? '';
+    final lat = (data['lat'] as num?)?.toDouble();
+    final lng = (data['lng'] as num?)?.toDouble();
+    if (name.isEmpty) return;
+    try {
+      final geo = await TehranGeoService.load();
+      final areas = geo.findByName(name);
+      final polygons = <NeshanPolygon>[];
+      var latSum = 0.0, lngSum = 0.0, count = 0, index = 0;
+      for (final area in areas) {
+        final center = area.approximateCenter;
+        latSum += center.latitude; lngSum += center.longitude; count++;
+        for (final polygon in area.polygons) {
+          if (polygon.isEmpty || polygon.first.length < 4) continue;
+          polygons.add(NeshanPolygon(
+            id: 'overlay-area-\\\${index++}',
+            coordinates: polygon.first,
+            fillColor: AppColors.primaryTeal,
+            fillOpacity: 0.18,
+            strokeColor: AppColors.primaryTeal,
+            strokeWidth: 2,
+          ));
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _workAreaName = name;
+        _workAreaCenter = count > 0
+            ? LatLng(latSum / count, lngSum / count)
+            : (lat != null && lng != null ? LatLng(lat, lng) : null);
+        _workAreaPolygons = polygons;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _workAreaName = name;
+        _workAreaCenter = lat != null && lng != null ? LatLng(lat, lng) : null;
+        _workAreaPolygons = const [];
+      });
+    }
+  }
+
+  double? _parseNumber(String? raw) {""",
+"load polygon in overlay isolate")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                    insightBestArea: _insightBestArea,
+                    onReject: () => setState(() => _showRejectReasons = true),""",
+"""                    insightBestArea: _insightBestArea,
+                    workAreaName: _workAreaName,
+                    workAreaCenter: _workAreaCenter,
+                    workAreaPolygons: _workAreaPolygons,
+                    mapKey: _mapKey,
+                    onReject: () => setState(() => _showRejectReasons = true),""",
+"pass area to bubble")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final String? insightBestArea;
+  // Always passed from the parent""",
+"""  final String? insightBestArea;
+  final String? workAreaName;
+  final LatLng? workAreaCenter;
+  final List<NeshanPolygon> workAreaPolygons;
+  final String mapKey;
+  // Always passed from the parent""",
+"bubble area fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    this.insightBestArea,
+    required this.onReject,""",
+"""    this.insightBestArea,
+    this.workAreaName,
+    this.workAreaCenter,
+    this.workAreaPolygons = const [],
+    this.mapKey = '',
+    required this.onReject,""",
+"bubble area constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"""          if (workAreaName != null) ...[
+            const SizedBox(height: 5),
+            Text('منطقه امروز: $workAreaName',
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: 204, height: 88,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: mapKey.isNotEmpty && workAreaCenter != null
+                    ? NeshanMap(
+                        mapKey: mapKey,
+                        config: NeshanMapConfig(
+                          initialCenter: workAreaCenter!,
+                          initialZoom: 12.8,
+                          mapType: NeshanMapType.neshanVectorNight,
+                          showPoi: false,
+                          showTraffic: false,
+                          showCurrentLocationButton: false,
+                        ),
+                        polygons: workAreaPolygons,
+                      )
+                    : Container(
+                        color: AppColors.surfaceCard,
+                        alignment: Alignment.center,
+                        child: const Text('نقشه منطقه در دسترس نیست',
+                          style: TextStyle(color: Colors.white54, fontSize: 9)),
+                      ),
+              ),
+            ),
+          ],
+          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"render floating mini-map")
+
+print("Integrated polygon-backed daily selection and compact Neshan mini-map.")
