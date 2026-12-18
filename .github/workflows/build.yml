@@ -170,9 +170,12 @@ jobs:
       - name: Apply WithMate logo and brand polish
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
+          python3 -m unittest discover -s ../patches -p 'test_withmate_ux_hardening.py' -v
+          python3 -m py_compile ../patches/withmate_ux_hardening.py ../patches/withmate_brand_polish.py
           python3 ../patches/withmate_brand_polish.py .
-          python3 -m py_compile ../patches/withmate_brand_polish.py
           test -s lib/widgets/withmate_logo.dart
+          test -s lib/widgets/withmate_animated_logo.dart
+          test -s test/withmate_animated_logo_test.dart
           test -s android/app/src/main/res/drawable/ic_withmate_launcher.xml
           grep -q 'ic_withmate_launcher' android/app/src/main/AndroidManifest.xml
       - name: Get Vazirmatn font (or drop the font entry if download fails)
