@@ -1659,42 +1659,6 @@ replace_once("lib/overlay/profitability_overlay.dart",
     try {
       final geo = await TehranGeoService.load();""",
 "clear stale capacity and GPS data when daily area changes")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""            Text('منطقه امروز: $workAreaName',
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
-              maxLines: 1, overflow: TextOverflow.ellipsis),""",
-"""            Text('منطقه کاری امروز: ' + workAreaName!,
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-            const Text('مرز مرجع محله‌ها؛ مرز رسمی میاره هنوز تأیید نشده',
-              style: TextStyle(color: Colors.white38, fontSize: 8)),
-            const SizedBox(height: 4),
-            SizedBox(
-              height: 88,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: mapKey.isNotEmpty && workAreaCenter != null && workAreaPolygons.isNotEmpty
-                    ? NeshanMap(
-                        mapKey: mapKey,
-                        config: NeshanMapConfig(
-                          initialCenter: workAreaCenter!,
-                          initialZoom: 12.8,
-                          mapType: NeshanMapType.neshanVectorNight,
-                          showPoi: false,
-                          showTraffic: false,
-                          showCurrentLocationButton: false,
-                        ),
-                        polygons: workAreaPolygons,
-                      )
-                    : Container(
-                        color: const Color(0xFF122333),
-                        alignment: Alignment.center,
-                        child: const Text('مرز این محدوده در داده مرجع موجود نیست',
-                          style: TextStyle(color: Colors.white54, fontSize: 9)),
-                      ),
-              ),
-            ),""",
-"label municipal fallback boundaries honestly")
 replace_once("test/miare_intelligence_test.dart",
 """    test('does not infer capacity from an area name alone', () {""",
 """    test('does not mistake no-free-capacity text for available capacity', () {
@@ -1781,3 +1745,43 @@ replace_once("lib/overlay/profitability_overlay.dart",
                 freeShiftHours: freeShiftHours,
                 onReject: onReject,""",
 "pass all Miare state into profitability bubble")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"""          if (workAreaName != null) ...[
+            Text('منطقه کاری امروز: ' + workAreaName!,
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+            const Text('مرز مرجع محله‌ها؛ مرز رسمی میاره هنوز تأیید نشده',
+              style: TextStyle(color: Colors.white38, fontSize: 8)),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 88,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: mapKey.isNotEmpty && workAreaCenter != null && workAreaPolygons.isNotEmpty
+                    ? NeshanMap(
+                        mapKey: mapKey,
+                        config: NeshanMapConfig(
+                          initialCenter: workAreaCenter!,
+                          initialZoom: 12.8,
+                          mapType: NeshanMapType.neshanVectorNight,
+                          showPoi: false,
+                          showTraffic: false,
+                          showCurrentLocationButton: false,
+                        ),
+                        polygons: workAreaPolygons,
+                      )
+                    : Container(
+                        color: const Color(0xFF122333),
+                        alignment: Alignment.center,
+                        child: const Text('مرز این محدوده در داده مرجع موجود نیست',
+                          style: TextStyle(color: Colors.white54, fontSize: 9)),
+                      ),
+              ),
+            ),
+          ],
+          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"render work-area polygon in floating widget")
