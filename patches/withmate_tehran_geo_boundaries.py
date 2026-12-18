@@ -13,10 +13,8 @@ with urllib.request.urlopen(request, timeout=45) as response:
     data = json.loads(response.read().decode("utf-8-sig"))
 features, districts = [], set()
 for feature in data.get("features", []):
-    props = feature.get("properties") or {}
-    geometry = feature.get("geometry") or {}
-    name = str(props.get("name") or "").strip()
-    district = str(props.get("mantaghe") or "").strip()
+    props, geometry = feature.get("properties") or {}, feature.get("geometry") or {}
+    name, district = str(props.get("name") or "").strip(), str(props.get("mantaghe") or "").strip()
     if name and district.isdigit() and 1 <= int(district) <= 22 and geometry.get("type") in ("Polygon", "MultiPolygon") and geometry.get("coordinates"):
         features.append(feature)
         districts.add(int(district))
