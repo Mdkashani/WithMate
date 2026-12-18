@@ -858,7 +858,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "bubble accepted constructor")
 replace_once("lib/overlay/profitability_overlay.dart",
 """              if (hasData && rank == null)""",
-"""              if (hasData && !offerAccepted)""",
+"""              if (hasData && !offerAccepted && additionalRouteDestination == null && additionalRouteFare == null)""",
 "keep quick reject visible until accepted")
 
 print("Added local offer history and deferred completed-trip persistence until Miare completion.")
@@ -1073,7 +1073,7 @@ print("Added geofence import and safe handling for areas without a matched polyg
 replace_once("lib/services/miare_offer_text_parser.dart",
 """  static String? detectStatus(Iterable<String> blocks) {""",
 """  static bool isAdditionalRouteOffer(Iterable<String> blocks) {
-    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\\s+'), ' ');
+    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\s+'), ' ');
     return text.contains('قبول مسیر دیگر از مجموعه فعلی') ||
         (text.contains('اضافه می‌کنم') && text.contains('رد پیشنهاد'));
   }
@@ -1182,7 +1182,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
                     style: const TextStyle(color: Colors.white70, fontSize: 10),
                     maxLines: 2, overflow: TextOverflow.ellipsis),
                 if (additionalRouteFare != null)
-                  Text('کرایه مسیر اضافه: \${additionalRouteFare!.toInt()} تومان',
+                  Text('کرایه مسیر اضافه: ' + additionalRouteFare!.toInt().toString() + ' تومان',
                     style: const TextStyle(color: Colors.white70, fontSize: 10)),
                 const Text('تصمیم نهایی را در اپ میاره ثبت کن.',
                   style: TextStyle(color: Colors.white54, fontSize: 9)),
