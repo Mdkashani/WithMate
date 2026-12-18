@@ -1391,7 +1391,7 @@ class _VehicleCostSettingsState extends State<_VehicleCostSettings> {
         padding: EdgeInsets.symmetric(vertical: 6),
         child: Text(
           'این ارقام فقط روی همین گوشی ذخیره می‌شوند. قیمت سوخت و هزینه‌های موتور را مطابق شرایط واقعی خودت وارد کن.',
-          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 11, color: Colors.white54),
         ),
       ),
       SizedBox(
@@ -1409,3 +1409,86 @@ class _VehicleCostSettingsState extends State<_VehicleCostSettings> {
 )
 
 print("Added explicit motorcycle cost settings and daily net-income deductions.")
+
+
+# Surface whether the live profitability score is gross or net.
+replace_once("lib/main.dart",
+"""      'distanceKm': trip.totalDistanceKm.toStringAsFixed(1),
+    });""",
+"""      'distanceKm': trip.totalDistanceKm.toStringAsFixed(1),
+      'netCostConfigured': AppSettingsService.hasVehicleCostProfile,
+    });""",
+"send net-cost configuration with ranked trip")
+replace_once("lib/main.dart",
+"""    'destinations': stops, 'fare': fare, 'acceptanceSeconds': acceptanceSeconds,""",
+"""    'destinations': stops, 'fare': fare,
+    'netCostConfigured': AppSettingsService.hasVehicleCostProfile,
+    'acceptanceSeconds': acceptanceSeconds,""",
+"send net-cost configuration with offer")
+replace_once("lib/main.dart",
+"""    'destinations': orderedDestinationTexts, 'fare': fare,
+    'acceptanceSeconds': acceptanceSeconds, ...routeInfo,""",
+"""    'destinations': orderedDestinationTexts, 'fare': fare,
+    'netCostConfigured': AppSettingsService.hasVehicleCostProfile,
+    'acceptanceSeconds': acceptanceSeconds, ...routeInfo,""",
+"send net-cost configuration with route result")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  bool _offerAccepted = false;""",
+"""  bool _offerAccepted = false;
+  bool _netCostConfigured = false;""",
+"overlay net-cost state")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
+          _workAreaMatch = data['workAreaMatch'] as bool?;""",
+"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
+          _netCostConfigured = data['netCostConfigured'] == true;
+          _workAreaMatch = data['workAreaMatch'] as bool?;""",
+"receive net-cost configuration")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
+          _rank = TripRank.values.firstWhere(""",
+"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
+          _netCostConfigured = data['netCostConfigured'] == true;
+          _rank = TripRank.values.firstWhere(""",
+"receive net-cost configuration on rank")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                    offerAccepted: _offerAccepted,
+                    additionalRouteDestination:""",
+"""                    offerAccepted: _offerAccepted,
+                    netCostConfigured: _netCostConfigured,
+                    additionalRouteDestination:""",
+"pass net-cost state to bubble")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final bool offerAccepted;
+  final String? additionalRouteDestination;""",
+"""  final bool offerAccepted;
+  final bool netCostConfigured;
+  final String? additionalRouteDestination;""",
+"bubble net-cost field")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    this.offerAccepted = false,
+    this.additionalRouteDestination,""",
+"""    this.offerAccepted = false,
+    this.netCostConfigured = false,
+    this.additionalRouteDestination,""",
+"bubble net-cost constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    final isGood = ratio >= 1.0;""",
+"""    final isGood = rank != null ? rank != TripRank.bronze : ratio >= 1.0;""",
+"color recommendation from net rank when available")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""            Text('\${t.overlayFareLabel} \${fare!.toInt()} \${t.toman}',
+                style: const TextStyle(color: Colors.white70, fontSize: 11)),""",
+"""            Text('\${t.overlayFareLabel} \${fare!.toInt()} \${t.toman}',
+                style: const TextStyle(color: Colors.white70, fontSize: 11)),
+            Text(
+              netCostConfigured ? 'ارزیابی بر اساس سود پس از هزینه موتور' : 'ارزیابی ناخالص؛ هزینه موتور تنظیم نشده',
+              style: TextStyle(
+                color: netCostConfigured ? AppColors.primaryTeal : AppColors.accentOrange,
+                fontSize: 9,
+              ),
+            ),""",
+"label gross versus net offer evaluation")
+
+print("Added explicit gross/net labeling and motorcycle-cost-aware daily totals.")
