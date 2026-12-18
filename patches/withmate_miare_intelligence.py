@@ -464,6 +464,11 @@ replace_once("lib/overlay/profitability_overlay.dart",
         break;
       case 'tripRanked':""",
 """        });
+        setState(() {
+          _offerAccepted = false;
+          _additionalRouteDestination = null;
+          _additionalRouteFare = null;
+        });
         _startAcceptanceCountdown((data['acceptanceSeconds'] as num?)?.toInt());
         break;
       case 'tripRanked':""",
@@ -740,15 +745,6 @@ replace_once("lib/overlay/profitability_overlay.dart",
 """  OverlayPanelMode _mode = OverlayPanelMode.bubble;
   bool _offerAccepted = false;""",
 "overlay acceptance state")
-replace_once("lib/overlay/profitability_overlay.dart",
-"""          _rank = null;
-        });
-        _startAcceptanceCountdown""",
-"""          _rank = null;
-          _offerAccepted = false;
-        });
-        _startAcceptanceCountdown""",
-"reset acceptance state for new offer")
 replace_once("lib/overlay/profitability_overlay.dart",
 """      case 'dailyWorkArea':""",
 """      case 'offerAccepted':
