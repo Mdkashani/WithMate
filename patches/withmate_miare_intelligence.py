@@ -1509,7 +1509,7 @@ replace_once("lib/services/miare_offer_text_parser.dart",
 """  static bool isAdditionalRouteOffer(Iterable<String> blocks) {""",
 """  static Map<String, dynamic>? parseAreaCapacity(Iterable<String> blocks) {
     final raw = blocks.join(' ');
-    final text = normalizeDigits(raw).replaceAll(RegExp(r'\\s+'), ' ');
+    final text = normalizeDigits(raw).replaceAll('٬', '').replaceAll(',', '').replaceAll(RegExp(r'\s+'), ' ');
     const areas = [
       'اندرزگو', 'سعادت آباد', 'فاطمی', 'نیاوران', 'ونک', 'دریاچه چیتگر',
       'پونک', 'شهران', 'فردوس', 'صادقیه', 'عباس آباد', 'استاد معین',
@@ -1518,7 +1518,7 @@ replace_once("lib/services/miare_offer_text_parser.dart",
     ];
     String? area;
     for (final candidate in areas) {
-      if (normalizeDigits(text).contains(normalizeDigits(candidate).replaceAll(' ', ''))) {
+      if (normalizeDigits(text).replaceAll(' ', '').contains(normalizeDigits(candidate).replaceAll(' ', ''))) {
         area = candidate;
         break;
       }
@@ -1526,10 +1526,10 @@ replace_once("lib/services/miare_offer_text_parser.dart",
     if (area == null) return null;
 
     String? status;
-    if (text.contains('ظرفیت آزاد') || text.contains('ظرفیت خالی') || text.contains('قابل رزرو')) {
-      status = 'available';
-    } else if (text.contains('ظرفیت تکمیل') || text.contains('ظرفیت پر') || text.contains('ظرفیت آزاد ندارد')) {
+    if (text.contains('ظرفیت آزاد ندارد') || text.contains('ظرفیت تکمیل') || text.contains('ظرفیت پر')) {
       status = 'full';
+    } else if (text.contains('ظرفیت آزاد') || text.contains('ظرفیت خالی') || text.contains('قابل رزرو')) {
+      status = 'available';
     }
     int? amountAfter(String label) {
       final match = RegExp(label + r'[^0-9]{0,24}([0-9][0-9,]*)').firstMatch(text);
@@ -1539,8 +1539,8 @@ replace_once("lib/services/miare_offer_text_parser.dart",
     final guarantee = amountAfter('تضمین حداقل درآمد');
     final bonus = amountAfter('درآمد اضافی');
     final minimumFare = amountAfter('کمترین هزینه یک سفر');
-    final hours = RegExp(r'([0-2]?[0-9]:[0-5][0-9])\\s*(?:تا|الی|-)\\s*([0-2]?[0-9]:[0-5][0-9])')
-        .allMatches(text).map((m) => '\${m.group(1)}-\${m.group(2)}').toList(growable: false);
+    final hours = RegExp(r'([0-2]?[0-9]:[0-5][0-9])\s*(?:تا|الی|-)\s*([0-2]?[0-9]:[0-5][0-9])')
+        .allMatches(text).map((m) => m.group(1)! + '-' + m.group(2)!).toList(growable: false);
     if (status == null && guarantee == null && bonus == null && minimumFare == null && hours.isEmpty) return null;
     return {
       'area': area,
@@ -1681,23 +1681,23 @@ replace_once("lib/overlay/profitability_overlay.dart",
 """          if (capacityStatus != null || areaGuaranteeIncome != null || freeShiftHours.isNotEmpty) ...[
             const SizedBox(height: 3),
             Text(
-              'ظرفیت منطقه: \${capacityStatus == 'available' ? 'آزاد' : capacityStatus == 'full' ? 'تکمیل' : 'نامشخص'}',
+              'ظرفیت منطقه: ' + (capacityStatus == 'available' ? 'آزاد' : capacityStatus == 'full' ? 'تکمیل' : 'نامشخص'),
               style: TextStyle(
                 color: capacityStatus == 'available' ? AppColors.primaryTeal : AppColors.accentOrange,
                 fontSize: 9, fontWeight: FontWeight.w600,
               ),
             ),
             if (freeShiftHours.isNotEmpty)
-              Text('ساعت‌های آزاد: \${freeShiftHours.join('، ')}',
+              Text('ساعت‌های آزاد: ' + freeShiftHours.join('، '),
                 style: const TextStyle(color: Colors.white54, fontSize: 9)),
             if (areaGuaranteeIncome != null)
-              Text('تضمین: \${areaGuaranteeIncome!.toString()} تومان',
+              Text('تضمین: ' + areaGuaranteeIncome!.toString() + ' تومان',
                 style: const TextStyle(color: Colors.white54, fontSize: 9)),
             if (areaExtraIncome != null)
-              Text('درآمد اضافی: \${areaExtraIncome!.toString()} تومان',
+              Text('درآمد اضافی: ' + areaExtraIncome!.toString() + ' تومان',
                 style: const TextStyle(color: Colors.white54, fontSize: 9)),
             if (areaMinimumFare != null)
-              Text('حداقل کرایه: \${areaMinimumFare!.toString()} تومان',
+              Text('حداقل کرایه: ' + areaMinimumFare!.toString() + ' تومان',
                 style: const TextStyle(color: Colors.white54, fontSize: 9)),
           ],
           if (workAreaMatch == false) ...[""",
