@@ -722,7 +722,7 @@ replace_once("lib/services/miare_offer_text_parser.dart",
     if (RegExp(r'(سفر با موفقیت تحویل شد|تحویل نهایی انجام شد|پایان سفر|اتمام سفر|تحویل شد)').hasMatch(text)) {
       return 'completed';
     }
-    if (RegExp(r'(برم تحویل بدهم|رسیدم به مبدأ|رسیدم به مبدا|در مسیر فروشگاه|حرکت به سمت مبدأ|حرکت به سمت مبدا|سفر در حال انجام)').hasMatch(text)) {
+    if (RegExp(r'(رسیدم به مبدأ|رسیدم به مبدا|در مسیر فروشگاه|حرکت به سمت مبدأ|حرکت به سمت مبدا|سفر در حال انجام)').hasMatch(text)) {
       return 'accepted';
     }
     return null;
@@ -896,13 +896,13 @@ replace_once("test/miare_intelligence_test.dart",
     test('reads acceptance countdown',""",
 """  group('MiareOfferTextParser', () {
     test('detects an accepted Miare trip screen', () {
-      expect(MiareOfferTextParser.detectStatus(['برم تحویل بدهم']), 'accepted');
+      expect(MiareOfferTextParser.detectStatus(['در مسیر فروشگاه']), 'accepted');
     });
     test('detects a completed Miare trip screen', () {
       expect(MiareOfferTextParser.detectStatus(['سفر با موفقیت تحویل شد']), 'completed');
     });
     test('does not classify a plain offer as accepted', () {
-      expect(MiareOfferTextParser.detectStatus(['انجام میدم', 'مهلت پذیرش ۰۰:۲۵']), isNull);
+      expect(MiareOfferTextParser.detectStatus(['برم تحویل بدهم', 'مهلت پذیرش ۰۰:۲۵']), isNull);
     });
     test('reads acceptance countdown',""",
 "test Miare lifecycle status parsing")
