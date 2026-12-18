@@ -84,8 +84,25 @@ jobs:
           python3 -m unittest discover -s patches -p 'test_runtime_integrity.py' -v
           python3 patches/withmate_runtime_integrity.py "$PROJECT_DIR"
 
+      - name: Regression test for multi-stop location fallback
+        run: python3 -m unittest discover -s patches -p 'test_multi_stop.py' -v
+
       - name: Apply multi-destination selection and route-map fixes
         run: python3 patches/withmate_multi_stop.py "$PROJECT_DIR"
+
+      - name: Apply WithMate visual design system
+        run: python3 patches/withmate_visual_refresh.py "$PROJECT_DIR"
+
+      - name: Apply full-screen multi-stop map and motorcycle cost model
+        run: |
+          python3 -m py_compile patches/withmate_completion.py
+          python3 patches/withmate_completion.py "$PROJECT_DIR"
+
+      - name: Resolve and persist daily work area on the Neshan map
+        run: |
+          python3 -m py_compile patches/withmate_daily_work_area.py patches/test_daily_work_area.py
+          python3 patches/withmate_daily_work_area.py "$PROJECT_DIR"
+          python3 patches/test_daily_work_area.py "$PROJECT_DIR"
 
       - uses: actions/setup-java@v4
         with:
@@ -134,6 +151,14 @@ jobs:
           rm -rf android/app/src/main/java/com/withmate/withmate || true
           ls android/app/src/main/kotlin/com/withmate/app/
 
+      - name: Apply WithMate logo and brand polish
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          python3 ../patches/withmate_brand_polish.py .
+          python3 -m py_compile ../patches/withmate_brand_polish.py
+          test -s lib/widgets/withmate_logo.dart
+          test -s android/app/src/main/res/drawable/ic_withmate_launcher.xml
+          grep -q 'ic_withmate_launcher' android/app/src/main/AndroidManifest.xml
       - name: Get Vazirmatn font (or drop the font entry if download fails)
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
