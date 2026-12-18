@@ -671,7 +671,6 @@ replace_once("lib/services/trip_session_service.dart",
 """  String? _destinationText;""",
 """  String? _destinationText;
   Trip? _pendingDirectTrip;
-  bool _directOfferAccepted = false;
   bool _directOfferCompleted = false;""",
 "pending direct offer lifecycle fields")
 replace_once("lib/services/trip_session_service.dart",
@@ -679,7 +678,6 @@ replace_once("lib/services/trip_session_service.dart",
     final fare = TripOfferCalculator.parseFare(fareText);""",
 """  void beginDirectOffer({required String originText, required String fareText}) {
     _pendingDirectTrip = null;
-    _directOfferAccepted = false;
     _directOfferCompleted = false;
     final fare = TripOfferCalculator.parseFare(fareText);""",
 "reset pending offer on new offer")
@@ -694,7 +692,6 @@ replace_once("lib/services/trip_session_service.dart",
 replace_once("lib/services/trip_session_service.dart",
 """  static String _normalizeDigits(String input) {""",
 """  void acceptDirectOffer() {
-    _directOfferAccepted = true;
   }
 
   Future<void> completeDirectOffer() async {
@@ -713,7 +710,6 @@ replace_once("lib/services/trip_session_service.dart",
     _phase = _SessionPhase.idle;""",
 """  void _reset() {
     _pendingDirectTrip = null;
-    _directOfferAccepted = false;
     _directOfferCompleted = false;
     _phase = _SessionPhase.idle;""",
 "clear pending direct trip after final status")
@@ -722,7 +718,7 @@ replace_once("lib/services/trip_session_service.dart",
 replace_once("lib/services/miare_offer_text_parser.dart",
 """  static List<String> destinations(String raw) => raw""",
 """  static String? detectStatus(Iterable<String> blocks) {
-    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\\\\s+'), ' ');
+    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\\s+'), ' ');
     if (RegExp(r'(سفر با موفقیت تحویل شد|تحویل نهایی انجام شد|پایان سفر|اتمام سفر|تحویل شد)').hasMatch(text)) {
       return 'completed';
     }
@@ -756,7 +752,6 @@ replace_once("lib/main.dart",
           id: _activeMiareOfferId!, status: status,
         );
         if (status == 'accepted') {
-          TripSessionService.instance.acceptDirectOffer();
           FlutterOverlayWindow.shareData({'type': 'offerAccepted'});
         } else if (status == 'completed') {
           await TripSessionService.instance.completeDirectOffer();
