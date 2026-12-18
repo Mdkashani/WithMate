@@ -242,8 +242,14 @@ s = s.replace(
 """    return neighborhoods.where((a) => normalizeName(a.name) == name).toList(growable: false);""",
 """    return neighborhoods.where((a) {
       final candidate = normalizeName(a.name);
-      return candidate == name || candidate.startsWith(name) || name.startsWith(candidate);
-    }).toList(growable: false);"""
+      if (candidate == name) return true;
+      final suffix = candidate.startsWith(name) ? candidate.substring(name.length) : '';
+      const directions = ['شمالی', 'جنوبی', 'شرقی', 'غربی', 'غرب', 'مرکزی'];
+      if (directions.any((v) => suffix.startsWith(v)) || suffix.startsWith('-')) return true;
+      if (name == 'دریاچهچیتگر' && candidate.contains('چیتگر')) return true;
+      return candidate.contains(name) &&
+          (candidate.startsWith('شهرک') || candidate.startsWith('اراضی'));
+    }).toList(growable: false);""
 )
 p.write_text(s, encoding="utf-8")
 
@@ -1758,19 +1764,6 @@ replace_once("lib/overlay/profitability_overlay.dart",
             const SizedBox(height: 4),""",
 "render work-area polygon in floating widget")
 
-replace_once("lib/services/tehran_geo_service.dart",
-"""    return neighborhoods.where((a) => normalizeName(a.name) == name).toList(growable: false);""",
-"""    return neighborhoods.where((a) {
-      final candidate = normalizeName(a.name);
-      if (candidate == name) return true;
-      final suffix = candidate.startsWith(name) ? candidate.substring(name.length) : '';
-      const directions = ['شمالی', 'جنوبی', 'شرقی', 'غربی', 'مرکزی'];
-      if (directions.any((v) => suffix.startsWith(v)) || suffix.startsWith('-')) return true;
-      if (name == 'دریاچهچیتگر' && candidate.contains('چیتگر')) return true;
-      return candidate.contains(name) &&
-          (candidate.startsWith('شهرک') || candidate.startsWith('اراضی'));
-    }).toList(growable: false);""",
-"avoid false neighborhood matches for Miare area names")
 
 
 replace_once("lib/overlay/profitability_overlay.dart",
