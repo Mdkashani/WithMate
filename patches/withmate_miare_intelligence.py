@@ -1492,3 +1492,8 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "label gross versus net offer evaluation")
 
 print("Added explicit gross/net labeling and motorcycle-cost-aware daily totals.")
+
+replace_once("lib/services/app_settings_service.dart",
+"""    if (km <= 0 || !Hive.isBoxOpen(HiveBoxes.appSettings)) return 0.0;""",
+"""    if (km <= 0 || !Hive.isBoxOpen(HiveBoxes.appSettings) || !hasVehicleCostProfile) return 0.0;""",
+"do not subtract unconfigured vehicle costs")
