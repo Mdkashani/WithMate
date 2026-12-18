@@ -102,6 +102,7 @@ new=r'''            _Question(
                 ],
               ]),
             ),'''
+old = old.replace("Text('محدوده انتخابی: ' + _areaController.text.trim(),", "Text('محدوده انتخابی: " + chr(36) + "{_areaController.text.trim()}',")
 replace_once(daily,old,new,'daily polygon selector')
 
 map='lib/screens/map_screen.dart'

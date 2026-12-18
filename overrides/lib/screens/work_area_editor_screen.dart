@@ -143,7 +143,7 @@ class _WorkAreaDrawScreenState extends State<WorkAreaDrawScreen> {
             ButtonSegment(value:_DrawingMode.rectangle,label:Text('مستطیل'),icon:Icon(Icons.crop_square)),
             ButtonSegment(value:_DrawingMode.freehand,label:Text('ترسیم آزاد'),icon:Icon(Icons.gesture)),
           ],
-          selected:{_mode},onSelectionChanged:(v)=>setState(()=>{_mode=v.first;_first=null;_recording=false;_error=null;}),
+          selected:{_mode},onSelectionChanged:(v)=>setState(() {_mode=v.first;_first=null;_recording=false;_error=null;}),
         )),
         const SizedBox(height:8),
         Expanded(child:Stack(children:[
@@ -176,7 +176,7 @@ class _WorkAreaDrawScreenState extends State<WorkAreaDrawScreen> {
                 label:Text(_recording?'پایان ترسیم آزاد ('+_points.length.toString()+' نقطه)':'شروع ترسیم آزاد'),
                 style:FilledButton.styleFrom(backgroundColor:_recording?AppColors.errorRed:AppColors.primaryTeal)),
             Row(children:[
-              TextButton.icon(onPressed:_points.isEmpty?null:()=>setState(()=>{_points=[];_first=null;_recording=false;_error=null;}),
+              TextButton.icon(onPressed:_points.isEmpty?null:()=>setState(() {_points=[];_first=null;_recording=false;_error=null;}),
                 icon:const Icon(Icons.undo),label:const Text('پاک‌کردن ترسیم')),
               const Spacer(),FilledButton(onPressed:_save,child:const Text('ذخیره محدوده')),
             ]),
