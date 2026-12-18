@@ -108,7 +108,7 @@ jobs:
         run: |
           python3 -m py_compile patches/withmate_tehran_geo_boundaries.py patches/test_tehran_geo_boundaries.py
           python3 patches/withmate_tehran_geo_boundaries.py "$PROJECT_DIR"
-          python3 patches/test_tehran_geo_boundaries.py
+          python3 patches/test_tehran_geo_boundaries.py "$PROJECT_DIR"
 
       - uses: actions/setup-java@v4
         with:
