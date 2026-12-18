@@ -266,85 +266,67 @@ new = r'''            _Question(
             ),'''
 edit('lib/screens/daily_questions_screen.dart', old, new, 'area question map preview')
 
+# The generated full-screen multi-stop map focuses the chosen work area
+# when no active order route exists; an active route keeps its order origin.
 edit('lib/screens/map_screen.dart',
 """  LatLng? _origin;
-  LatLng? _destination;
+  List<Map<String, dynamic>> _stops = const [];
 """,
 """  LatLng? _origin;
-  LatLng? _mapCenter;
-  LatLng? _destination;
-""", 'map center state')
-old_load = r'''    final position = await LocationService.getCurrentPosition();
-    final origin = position != null
-        ? LatLng(position.latitude, position.longitude)
-        : const LatLng(35.7219, 51.3347); // fallback if GPS/permission unavailable
-
-    // Real destination once the Accessibility Service + Template Learning
-    // have actually read and geocoded one (see main.dart's _resolveRoute);
-    // otherwise an offset placeholder so the screen still shows *something*
-    // before the first real order of the session.
-    final realDest = AppSettingsService.currentTripDestination();
-    final destination = realDest != null
-        ? LatLng(realDest.latitude, realDest.longitude)
-        : LatLng(origin.latitude + 0.01, origin.longitude + 0.02);
-
-    final route = await NeshanService.getRoute(
-      originLat: origin.latitude,
-      originLng: origin.longitude,
-      destLat: destination.latitude,
-      destLng: destination.longitude,
-    );'''
-new_load = r'''    final position = await LocationService.getCurrentPosition();
-    final gpsPoint = position != null
-        ? LatLng(position.latitude, position.longitude)
-        : null;
+  bool _showingWorkArea = false;
+  List<Map<String, dynamic>> _stops = const [];
+""", 'map work-area focus state')
+old_center = r'''    final stored = AppSettingsService.currentTripOrigin();
+    final gps = await LocationService.getCurrentPosition();
+    final manual = AppSettingsService.manualCityCoords();
+    final center = stored ?? (gps != null ? GeoPoint(gps.latitude, gps.longitude) : manual);
+    final storedStops = AppSettingsService.currentTripStops();
+    final legacyDestination = AppSettingsService.currentTripDestination();
+    final stops = storedStops.isNotEmpty ? storedStops :
+        (legacyDestination == null ? <Map<String, dynamic>>[] : [
+          {'order': 1, 'name': AppSettingsService.currentTripDestinationText() ?? 'مقصد',
+           'lat': legacyDestination.latitude, 'lng': legacyDestination.longitude},
+        ]);'''
+new_center = r'''    final stored = AppSettingsService.currentTripOrigin();
+    final gps = await LocationService.getCurrentPosition();
+    final manual = AppSettingsService.manualCityCoords();
+    final storedStops = AppSettingsService.currentTripStops();
+    final legacyDestination = AppSettingsService.currentTripDestination();
+    final stops = storedStops.isNotEmpty ? storedStops :
+        (legacyDestination == null ? <Map<String, dynamic>>[] : [
+          {'order': 1, 'name': AppSettingsService.currentTripDestinationText() ?? 'مقصد',
+           'lat': legacyDestination.latitude, 'lng': legacyDestination.longitude},
+        ]);
     final workArea = AppSettingsService.todayWorkAreaCoords();
-    final workAreaPoint = workArea == null ? null : LatLng(workArea.latitude, workArea.longitude);
-    final origin = gpsPoint ?? workAreaPoint ?? const LatLng(35.6892, 51.3890);
-
-    // With no active delivery, focus the map on the area chosen for today's shift.
-    // The rider's live GPS remains separate and is never overwritten by this choice.
-    final realDest = AppSettingsService.currentTripDestination();
-    final destination = realDest == null ? null : LatLng(realDest.latitude, realDest.longitude);
-    final route = destination == null || gpsPoint == null ? null : await NeshanService.getRoute(
-      originLat: gpsPoint.latitude,
-      originLng: gpsPoint.longitude,
-      destLat: destination.latitude,
-      destLng: destination.longitude,
-    );
-    final mapCenter = destination == null && workAreaPoint != null ? workAreaPoint : origin;'''
-edit('lib/screens/map_screen.dart', old_load, new_load, 'map uses work area instead of GPS-only placeholder')
+    final hasActiveRoute = stops.isNotEmpty;
+    final workAreaFocus = !hasActiveRoute && workArea != null;
+    final center = hasActiveRoute
+        ? (stored ?? (gps != null ? GeoPoint(gps.latitude, gps.longitude) : manual))
+        : (workArea ?? (gps != null ? GeoPoint(gps.latitude, gps.longitude) : manual));'''
+edit('lib/screens/map_screen.dart', old_center, new_center, 'separate active route origin from daily work area')
 edit('lib/screens/map_screen.dart',
-"""      _origin = origin;
-      _destination = destination;
+"""        _origin = null; _stops = stops; _route = null; _loading = false;
+        _complete = false;
 """,
-"""      _origin = gpsPoint;
-      _mapCenter = mapCenter;
-      _destination = destination;
-""", 'store GPS and map center separately')
+"""        _origin = null; _showingWorkArea = false; _stops = stops; _route = null; _loading = false;
+        _complete = false;
+""", 'clear map focus state')
 edit('lib/screens/map_screen.dart',
-"""    _controller.moveToLocation(origin.latitude, origin.longitude, zoom: 14);
-
-    final points = route?.polylinePoints.map((p) => LatLng(p[0], p[1])).toList() ?? [origin, destination];
-    _controller.addPolyline(
-      NeshanPolyline(id: 'route', coordinates: points, color: AppColors.primaryTeal, width: 5),
-    );
+"""      _origin = origin; _stops = stops; _route = route; _loading = false;
+      _complete = stops.isNotEmpty && route != null && !failed;
+      _message = stops.isEmpty ? 'هنوز مقصد فعالی ثبت نشده است.'
 """,
-"""    _controller.moveToLocation(mapCenter.latitude, mapCenter.longitude, zoom: 14);
-
-    if (route != null && destination != null) {
-      final points = route!.polylinePoints.map((p) => LatLng(p[0], p[1])).toList();
-      if (points.length >= 2) {
-        _controller.addPolyline(
-          NeshanPolyline(id: 'route', coordinates: points, color: AppColors.primaryTeal, width: 5),
-        );
-      }
-    }
-""", 'center map on selected work area')
+"""      _origin = origin; _showingWorkArea = workAreaFocus; _stops = stops; _route = route; _loading = false;
+      _complete = stops.isNotEmpty && route != null && !failed;
+      _message = stops.isEmpty
+          ? (workAreaFocus ? 'نقشه روی منطقه کاری امروز تنظیم شده است.' : 'هنوز مقصد فعالی ثبت نشده است.')
+""", 'show selected area status')
 edit('lib/screens/map_screen.dart',
-"""              initialCenter: _origin ?? const LatLng(35.7219, 51.3347),
+"""            if (_origin != null) NeshanMarker(id: 'order-origin', position: _origin!,
+              title: 'مبدأ سفارش', color: AppColors.accentOrange),
 """,
-"""              initialCenter: _mapCenter ?? const LatLng(35.6892, 51.3890),
-""", 'map initial center')
+"""            if (_origin != null) NeshanMarker(id: _showingWorkArea ? 'today-work-area' : 'order-origin', position: _origin!,
+              title: _showingWorkArea ? 'منطقه کاری امروز' : 'مبدأ سفارش', color: AppColors.accentOrange),
+""", 'label work-area marker distinctly')
 
 print('Applied daily work-area geocoding, independent coordinate persistence, mini-map preview and map centering.')
