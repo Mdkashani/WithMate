@@ -1660,19 +1660,6 @@ print("Cleared stale area snapshots and labeled municipal boundaries as a fallba
 
 # Complete the map data path from the overlay state through ExpandedOrderReview
 # into the floating profitability bubble.
-replace_once("lib/services/tehran_geo_service.dart",
-"""    return neighborhoods.where((a) => normalizeName(a.name) == name).toList(growable: false);""",
-"""    return neighborhoods.where((a) {
-      final candidate = normalizeName(a.name);
-      if (candidate == name) return true;
-      final suffix = candidate.startsWith(name) ? candidate.substring(name.length) : '';
-      const directions = ['شمالی', 'جنوبی', 'شرقی', 'غربی', 'مرکزی'];
-      if (directions.any((v) => suffix.startsWith(v)) || suffix.startsWith('-')) return true;
-      if (name == 'دریاچهچیتگر' && candidate.contains('چیتگر')) return true;
-      return candidate.contains(name) &&
-          (candidate.startsWith('شهرک') || candidate.startsWith('اراضی'));
-    }).toList(growable: false);""",
-"avoid false neighborhood matches for Miare area names")
 print("Connected the Miare area polygon to the expanded floating widget and tightened name matching.");
 
 replace_once("lib/overlay/profitability_overlay.dart",
