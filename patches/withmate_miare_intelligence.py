@@ -1394,10 +1394,6 @@ replace_once("lib/overlay/profitability_overlay.dart",
     this.additionalRouteDestination,""",
 "bubble net-cost constructor")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""    final isGood = ratio >= 1.0;""",
-"""    final isGood = rank != null ? rank != TripRank.bronze : ratio >= 1.0;""",
-"color recommendation from net rank when available")
-replace_once("lib/overlay/profitability_overlay.dart",
 """            Text('${t.overlayFareLabel} ${fare!.toInt()} ${t.toman}',
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),""",
 """            Text(t.overlayFareLabel + ' ' + fare!.toInt().toString() + ' ' + t.toman,
