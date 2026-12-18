@@ -67,7 +67,7 @@ class WorkAreaService {
       matches = all.where((b)=>b.district==n).toList();
     } else {
       matches = all.where((b)=>_norm(b.name)==q).toList();
-      if (matches.isEmpty) matches = all.where((b)=>_norm(b.name).contains(q)).toList();
+      if (matches.isEmpty) {\n        final partial = all.where((b)=>_norm(b.name).contains(q)).toList();\n        if (partial.length == 1) matches = partial;\n      }
     }
     if (matches.isEmpty) return null;
     final pts = matches.expand((b)=>b.rings.first).toList();
