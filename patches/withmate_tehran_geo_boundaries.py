@@ -90,5 +90,10 @@ if "polygons: _showingWorkArea ? _workAreaPolygons : const []" not in map_source
         raise SystemExit("Full map NeshanMap markers anchor missing")
     map_source = map_source.replace(map_anchor, """          polygons: _showingWorkArea ? _workAreaPolygons : const [],
           markers: [""", 1)
+map_source = map_source.replace(
+    "initialCenter: _origin ?? const LatLng(35.7219, 51.3347), initialZoom: 13,",
+    "initialCenter: _origin ?? const LatLng(35.7219, 51.3347), initialZoom: _showingWorkArea && _workAreaPolygons.length > 1 ? 11 : 13,",
+    1,
+)
 map_file.write_text(map_source, encoding="utf-8")
 print("Tehran boundaries installed: %d neighborhoods across all 22 districts." % len(features))
