@@ -434,7 +434,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "keep reject available until accepted")
 
 replace_once("test/miare_intelligence_test.dart",
-"""    test('reads acceptance countdown', () {""",
+"""    test('reads acceptance countdown',""",
 """    test('does not mistake no-free-capacity text for available capacity', () {
       expect(
         MiareOfferTextParser.parseAreaCapacity(['منطقه پیروزی', 'ظرفیت آزاد ندارد'])?['capacityStatus'],
