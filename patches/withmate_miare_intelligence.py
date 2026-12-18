@@ -1714,8 +1714,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
   final String? workAreaDetectedNeighborhood;
   final String? capacityStatus;
   final int? areaGuaranteeIncome, areaExtraIncome, areaMinimumFare;
-  final List<String> freeShiftHours;
-  final double? pickupEtaMinutes;""",
+  final List<String> freeShiftHours;""",
 "expanded review Miare fields")
 replace_once("lib/overlay/profitability_overlay.dart",
 """    required this.insightBestHour, required this.insightBestArea,
@@ -1727,8 +1726,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
     required this.additionalRouteDestination, required this.additionalRouteFare,
     required this.workAreaMatch, required this.workAreaDetectedNeighborhood,
     required this.capacityStatus, required this.areaGuaranteeIncome,
-    required this.areaExtraIncome, required this.areaMinimumFare, required this.freeShiftHours,
-    required this.pickupEtaMinutes,""",
+    required this.areaExtraIncome, required this.areaMinimumFare, required this.freeShiftHours,""",
 "expanded review Miare constructor")
 replace_once("lib/overlay/profitability_overlay.dart",
 """                insightBestArea: insightBestArea, onReject: onReject,""",
