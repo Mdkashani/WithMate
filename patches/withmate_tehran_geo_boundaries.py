@@ -61,4 +61,34 @@ if new not in source:
     if old not in source:
         raise SystemExit("Daily map polygon insertion anchor missing")
     daily.write_text(source.replace(old, new, 1), encoding="utf-8")
+map_file = root / "lib/screens/map_screen.dart"
+map_source = map_file.read_text(encoding="utf-8")
+if "import '../services/work_area_service.dart';" not in map_source:
+    map_source = map_source.replace("import '../services/app_settings_service.dart';", "import '../services/app_settings_service.dart';\\nimport '../services/work_area_service.dart';", 1)
+if "List<NeshanPolygon> _workAreaPolygons" not in map_source:
+    map_source = map_source.replace("bool _showingWorkArea = false;", "bool _showingWorkArea = false;\\n  List<NeshanPolygon> _workAreaPolygons = const [];", 1)
+if "final selectedWorkArea = workAreaFocus" not in map_source:
+    center_anchor = """        : (workArea ?? (gps != null ? GeoPoint(gps.latitude, gps.longitude) : manual));"""
+    center_insert = center_anchor + """
+    final selectedWorkArea = workAreaFocus
+        ? await WorkAreaService.resolve(
+            name: AppSettingsService.todayWorkAreaName() ?? '',
+            searchCenter: workArea,
+          )
+        : null;"""
+    if center_anchor not in map_source:
+        raise SystemExit("Full map work-area center anchor missing")
+    map_source = map_source.replace(center_anchor, center_insert, 1)
+if "_workAreaPolygons = selectedWorkArea?.polygons" not in map_source:
+    state_anchor = "_origin = origin; _showingWorkArea = workAreaFocus; _stops = stops;"
+    if state_anchor not in map_source:
+        raise SystemExit("Full map work-area state anchor missing")
+    map_source = map_source.replace(state_anchor, state_anchor + "\\n      _workAreaPolygons = selectedWorkArea?.polygons ?? const [];", 1)
+if "polygons: _showingWorkArea ? _workAreaPolygons : const []" not in map_source:
+    map_anchor = """          markers: ["""
+    if map_anchor not in map_source:
+        raise SystemExit("Full map NeshanMap markers anchor missing")
+    map_source = map_source.replace(map_anchor, """          polygons: _showingWorkArea ? _workAreaPolygons : const [],
+          markers: [""", 1)
+map_file.write_text(map_source, encoding="utf-8")
 print("Tehran boundaries installed: %d neighborhoods across all 22 districts." % len(features))
