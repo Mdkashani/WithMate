@@ -1699,7 +1699,8 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "bubble work-area map constructor")
 replace_once("lib/overlay/profitability_overlay.dart",
 """  final String? insightBestArea;
-  final double? pickupEtaMinutes;""",
+
+  const _ExpandedOrderReview({""",
 """  final String? insightBestArea;
   final String? workAreaName;
   final LatLng? workAreaCenter;
@@ -1718,7 +1719,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "expanded review Miare fields")
 replace_once("lib/overlay/profitability_overlay.dart",
 """    required this.insightBestHour, required this.insightBestArea,
-    required this.pickupEtaMinutes,""",
+  });""",
 """    required this.insightBestHour, required this.insightBestArea,
     required this.workAreaName, required this.workAreaCenter,
     required this.workAreaPolygons, required this.mapKey,
