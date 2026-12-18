@@ -24,16 +24,16 @@ data["features"] = features
 asset.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 source_note = asset.parent / "SOURCE.md"
-source_note.write_text(
-    "# Tehran neighborhood boundaries\\n\\n"
-    "Source: https://github.com/sadegh-khan/tehran-map-geojson\\n"
-    "File: tehran_districts_area_map.geojson\\n"
-    "Pinned source commit: ff4ef303515e0185e333f0a66497d646852c2e3a\\n"
-    "The source repository describes 373 Tehran neighborhoods and 22 municipal districts. "
-    "Its data history is from 2020; compare against current Tehran Municipality GIS before "
-    "treating boundary edges as authoritative.\\n",
-    encoding="utf-8",
-)
+source_note.write_text("""# Tehran neighborhood boundaries
+
+Source: https://github.com/sadegh-khan/tehran-map-geojson
+File: tehran_districts_area_map.geojson
+Pinned source commit: ff4ef303515e0185e333f0a66497d646852c2e3a
+
+The source repository describes 373 Tehran neighborhoods and 22 municipal districts.
+Its data history is from 2020; compare against current Tehran Municipality GIS before
+treating boundary edges as authoritative.
+""", encoding="utf-8")
 
 pubspec = root / "pubspec.yaml"
 lines = pubspec.read_text(encoding="utf-8").splitlines()
