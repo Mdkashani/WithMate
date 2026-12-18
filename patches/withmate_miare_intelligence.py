@@ -460,15 +460,13 @@ replace_once("lib/overlay/profitability_overlay.dart",
   Timer? _acceptanceTimer;""",
 "countdown state")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
-          _rank = null; // a new offer is showing - clear any previous trip's medal
-        });
-        break;""",
-"""          _distanceKm = _parseNumber(data['distanceKm']?.toString());
-          _rank = null;
-        });
+"""        });
+        break;
+      case 'tripRanked':""",
+"""        });
         _startAcceptanceCountdown((data['acceptanceSeconds'] as num?)?.toInt());
-        break;""",
+        break;
+      case 'tripRanked':""",
 "start countdown on new offer")
 replace_once("lib/overlay/profitability_overlay.dart",
 """          _rank = TripRank.values.firstWhere(
