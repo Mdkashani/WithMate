@@ -249,7 +249,7 @@ s = s.replace(
       if (name == 'دریاچهچیتگر' && candidate.contains('چیتگر')) return true;
       return candidate.contains(name) &&
           (candidate.startsWith('شهرک') || candidate.startsWith('اراضی'));
-    }).toList(growable: false);""
+    }).toList(growable: false);"""
 )
 p.write_text(s, encoding="utf-8")
 
