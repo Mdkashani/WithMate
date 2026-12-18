@@ -109,6 +109,11 @@ jobs:
           python3 -m unittest patches/test_tehran_geo_data.py -v
           python3 patches/withmate_tehran_geo_data.py "$PROJECT_DIR"
 
+      - name: Apply Miare intelligence and geofence engine
+        run: |
+          python3 -m py_compile patches/withmate_miare_intelligence.py
+          python3 patches/withmate_miare_intelligence.py "$PROJECT_DIR"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
