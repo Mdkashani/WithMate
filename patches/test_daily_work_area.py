@@ -37,9 +37,10 @@ class DailyWorkAreaRegressionTests(unittest.TestCase):
 
     def test_full_map_focuses_selected_work_area_when_no_order_is_active(self):
         self.assertIn('AppSettingsService.todayWorkAreaCoords()', self.map_screen)
-        self.assertIn('destination == null && workAreaPoint != null ? workAreaPoint : origin', self.map_screen)
-        self.assertIn('initialCenter: _mapCenter', self.map_screen)
-        self.assertIn('final gpsPoint', self.map_screen)
+        self.assertIn('final hasActiveRoute = stops.isNotEmpty', self.map_screen)
+        self.assertIn('final workAreaFocus = !hasActiveRoute && workArea != null', self.map_screen)
+        self.assertIn(': (workArea ?? (gps != null ? GeoPoint(gps.latitude, gps.longitude) : manual))', self.map_screen)
+        self.assertIn('_showingWorkArea ? \'منطقه کاری امروز\' : \'مبدأ سفارش\'', self.map_screen)
 
     def test_no_fake_offset_destination_is_generated(self):
         self.assertNotIn('origin.latitude + 0.01', self.map_screen)
