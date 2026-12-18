@@ -1066,3 +1066,131 @@ replace_once("lib/main.dart",
 "avoid false outside-area warnings when polygon is unavailable")
 
 print("Added geofence import and safe handling for areas without a matched polygon.")
+
+
+# Miare's documented "قبول مسیر دیگر از مجموعه فعلی" is a distinct offer
+# after the first trip was accepted. Never classify it as a new standalone trip.
+replace_once("lib/services/miare_offer_text_parser.dart",
+"""  static String? detectStatus(Iterable<String> blocks) {""",
+"""  static bool isAdditionalRouteOffer(Iterable<String> blocks) {
+    final text = normalizeDigits(blocks.join(' ')).replaceAll(RegExp(r'\\s+'), ' ');
+    return text.contains('قبول مسیر دیگر از مجموعه فعلی') ||
+        (text.contains('اضافه می‌کنم') && text.contains('رد پیشنهاد'));
+  }
+
+  static String? detectStatus(Iterable<String> blocks) {""",
+"detect Miare additional-route proposal")
+replace_once("lib/main.dart",
+"""    if (appPackage == 'ir.miare.courier') {
+      final status = MiareOfferTextParser.detectStatus(blocks.map((b) => b.text));""",
+"""    if (appPackage == 'ir.miare.courier') {
+      final screenTexts = blocks.map((b) => b.text).toList(growable: false);
+      if (MiareOfferTextParser.isAdditionalRouteOffer(screenTexts)) {
+        final extracted = learning.isLearned(appPackage)
+            ? learning.autoExtract(
+                appPackage: appPackage,
+                blocks: blocks,
+                screenWidth: (args['screenWidth'] as num).toDouble(),
+                screenHeight: (args['screenHeight'] as num).toDouble(),
+              )
+            : <String, String?>{'destination': null, 'fare': null};
+        await FlutterOverlayWindow.shareData({
+          'type': 'additionalRouteDetected',
+          'destination': extracted['destination'],
+          'fare': extracted['fare'],
+        });
+        return;
+      } else {
+        FlutterOverlayWindow.shareData({'type': 'additionalRouteDismissed'});
+      }
+      final status = MiareOfferTextParser.detectStatus(screenTexts);""",
+"separate additional route from normal offer flow")
+replace_once("test/miare_intelligence_test.dart",
+"""    test('detects an accepted Miare trip screen', () {""",
+"""    test('detects Miare additional route proposal', () {
+      expect(MiareOfferTextParser.isAdditionalRouteOffer([
+        'قبول مسیر دیگر از مجموعه فعلی', 'اضافه می‌کنم', 'رد پیشنهاد',
+      ]), isTrue);
+    });
+    test('does not classify a normal offer as an additional route', () {
+      expect(MiareOfferTextParser.isAdditionalRouteOffer(['انجام میدم', 'مهلت پذیرش ۰۰:۲۵']), isFalse);
+    });
+    test('detects an accepted Miare trip screen', () {""",
+"test additional route detection")
+
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  bool _offerAccepted = false;""",
+"""  bool _offerAccepted = false;
+  String? _additionalRouteDestination;
+  double? _additionalRouteFare;""",
+"additional route bubble state")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""      case 'offerAccepted':""",
+"""      case 'additionalRouteDetected':
+        setState(() {
+          _additionalRouteDestination = data!['destination'] as String?;
+          _additionalRouteFare = _parseNumber(data['fare']?.toString());
+        });
+        break;
+      case 'additionalRouteDismissed':
+        setState(() { _additionalRouteDestination = null; _additionalRouteFare = null; });
+        break;
+      case 'offerAccepted':""",
+"receive additional route offer")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""                    offerAccepted: _offerAccepted,
+                    rank: _rank,""",
+"""                    offerAccepted: _offerAccepted,
+                    additionalRouteDestination: _additionalRouteDestination,
+                    additionalRouteFare: _additionalRouteFare,
+                    rank: _rank,""",
+"pass additional route data")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""  final bool offerAccepted;
+  final TripRank? rank;""",
+"""  final bool offerAccepted;
+  final String? additionalRouteDestination;
+  final double? additionalRouteFare;
+  final TripRank? rank;""",
+"bubble additional route fields")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""    this.offerAccepted = false,
+    required this.rank,""",
+"""    this.offerAccepted = false,
+    this.additionalRouteDestination,
+    this.additionalRouteFare,
+    required this.rank,""",
+"bubble additional route constructor")
+replace_once("lib/overlay/profitability_overlay.dart",
+"""          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"""          if (additionalRouteDestination != null || additionalRouteFare != null) ...[
+            const SizedBox(height: 5),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppColors.accentOrange.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.accentOrange.withOpacity(0.65)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('پیشنهاد مسیر اضافه از میاره',
+                  style: TextStyle(color: AppColors.accentOrange, fontSize: 10, fontWeight: FontWeight.bold)),
+                if (additionalRouteDestination != null)
+                  Text(additionalRouteDestination!,
+                    style: const TextStyle(color: Colors.white70, fontSize: 10),
+                    maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (additionalRouteFare != null)
+                  Text('کرایه مسیر اضافه: \${additionalRouteFare!.toInt()} تومان',
+                    style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                const Text('تصمیم نهایی را در اپ میاره ثبت کن.',
+                  style: TextStyle(color: Colors.white54, fontSize: 9)),
+              ]),
+            ),
+          ],
+          if (hasData) ...[
+            const SizedBox(height: 4),""",
+"show distinct additional-route proposal panel")
+
+print("Added explicit detection and separate display for Miare's extra-route proposal.")
