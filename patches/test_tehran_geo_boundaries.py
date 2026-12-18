@@ -15,6 +15,8 @@ class TehranBoundaryTests(unittest.TestCase):
         self.assertIn("rootBundle.loadString", source)
         self.assertIn("static Future<WorkAreaClassification?> classify", source)
         self.assertIn("_inside(", source)
+        map_source = (ROOT / "lib/screens/map_screen.dart").read_text(encoding="utf-8")
+        self.assertIn("polygons: _showingWorkArea ? _workAreaPolygons : const []", map_source)
     def test_daily_map_draws_boundaries(self):
         source = (ROOT / "lib/screens/daily_questions_screen.dart").read_text(encoding="utf-8")
         self.assertIn("polygons: _resolvedWorkArea!.polygons", source)
