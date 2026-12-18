@@ -1194,3 +1194,218 @@ replace_once("lib/overlay/profitability_overlay.dart",
 "show distinct additional-route proposal panel")
 
 print("Added explicit detection and separate display for Miare's extra-route proposal.")
+
+
+# Expose the motorcycle cost profile so "net" estimates never silently assume
+# fuel, maintenance and depreciation are free.
+replace_once("lib/services/app_settings_service.dart",
+"""  static String get vehicleName => _box.get('vehicleName', defaultValue: '') as String;""",
+"""  static bool get hasVehicleCostProfile =>
+      _box.get('vehicleCostProfileConfigured', defaultValue: false) as bool;
+  static String get vehicleName => _box.get('vehicleName', defaultValue: '') as String;""",
+"vehicle cost profile configured flag")
+replace_once("lib/services/app_settings_service.dart",
+"""    await _box.put('depreciationCostPerKm', depreciationCostPerKm);
+  }""",
+"""    await _box.put('depreciationCostPerKm', depreciationCostPerKm);
+    await _box.put('vehicleCostProfileConfigured', true);
+  }""",
+"mark vehicle cost profile configured")
+
+# Calculate net earnings only when the rider has explicitly configured costs.
+replace_once("lib/services/trip_offer_calculator.dart",
+"""  final bool? recommended;
+
+  const TripOfferAssessment({""",
+"""  final bool? recommended;
+  final double netFare;
+  final bool netEstimateAvailable;
+
+  const TripOfferAssessment({""",
+"assessment net fare fields")
+replace_once("lib/services/trip_offer_calculator.dart",
+"""    required this.recommended,
+  });""",
+"""    required this.recommended,
+    required this.netFare,
+    required this.netEstimateAvailable,
+  });""",
+"assessment net fare constructor")
+replace_once("lib/services/trip_offer_calculator.dart",
+"""    final hourly = RankingService.hourlyEarningsFromTotalTime(
+      fare: netFare,
+      totalTimeMin: totalMinutes,
+    );""",
+"""    final netAvailable = AppSettingsService.hasVehicleCostProfile;
+    final hourly = RankingService.hourlyEarningsFromTotalTime(
+      fare: netAvailable ? netFare : fare,
+      totalTimeMin: totalMinutes,
+    );""",
+"do not call gross earnings net")
+replace_once("lib/services/trip_offer_calculator.dart",
+"""      recommended: hourlyGoal > 0 ? hourly >= hourlyGoal : null,
+    );""",
+"""      recommended: hourlyGoal > 0 ? hourly >= hourlyGoal : null,
+      netFare: netAvailable ? netFare : fare,
+      netEstimateAvailable: netAvailable,
+    );""",
+"return net estimate availability")
+
+# Daily net income subtracts per-trip operating cost only when configured.
+replace_once("lib/services/memory_service.dart",
+"""import 'ranking_service.dart';""",
+"""import 'ranking_service.dart';
+import 'app_settings_service.dart';""",
+"daily operating cost import")
+replace_once("lib/services/memory_service.dart",
+"""    final totalEarnings = _sumFare(trips);
+    final summary = DailySummary(""",
+"""    final totalEarnings = _sumFare(trips);
+    final vehicleOperatingCost = trips.fold<double>(
+      0.0,
+      (sum, trip) => sum + AppSettingsService.operatingCostForDistanceKm(trip.totalDistanceKm),
+    );
+    final totalDeductions = deductions + vehicleOperatingCost;
+    final summary = DailySummary(""",
+"calculate daily motorcycle costs")
+replace_once("lib/services/memory_service.dart",
+"""      deductions: deductions,
+      netIncome: totalEarnings + totalReward - deductions,""",
+"""      deductions: totalDeductions,
+      netIncome: totalEarnings + totalReward - totalDeductions,""",
+"subtract vehicle costs from daily net")
+
+# Make the missing cost-profile state explicit on the end-of-day summary.
+replace_once("lib/screens/end_of_day_screen.dart",
+"""                  _Row(label: strings.netAfterDeductions, value: '\${s.netIncome.toInt()} \${strings.toman}'),""",
+"""                  _Row(label: strings.netAfterDeductions, value: '\${s.netIncome.toInt()} \${strings.toman}'),
+                  if (!AppSettingsService.hasVehicleCostProfile)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'هزینه سوخت، نگهداری و استهلاک موتور تنظیم نشده؛ مبلغ خالص فعلاً این هزینه‌ها را شامل نمی‌شود.',
+                        style: TextStyle(color: AppColors.accentOrange, fontSize: 11),
+                      ),
+                    ),""",
+"warn when daily net excludes vehicle costs")
+
+# Add a dedicated, local-only motorcycle cost form to Settings.
+replace_once("lib/screens/settings_screen.dart",
+"""          const SizedBox(height: AppSpacing.lg),
+          _SectionTitle(t.about),""",
+"""          const SizedBox(height: AppSpacing.lg),
+          const _SectionTitle('هزینه‌های موتور و محاسبه سود خالص'),
+          const _VehicleCostSettings(),
+          const SizedBox(height: AppSpacing.lg),
+          _SectionTitle(t.about),""",
+"add motorcycle cost settings section")
+
+(root / "lib/screens/settings_screen.dart").write_text(
+    (root / "lib/screens/settings_screen.dart").read_text(encoding="utf-8") +
+r'''
+
+class _VehicleCostSettings extends StatefulWidget {
+  const _VehicleCostSettings();
+  @override
+  State<_VehicleCostSettings> createState() => _VehicleCostSettingsState();
+}
+
+class _VehicleCostSettingsState extends State<_VehicleCostSettings> {
+  late final TextEditingController _name;
+  late final TextEditingController _consumption;
+  late final TextEditingController _fuelPrice;
+  late final TextEditingController _maintenance;
+  late final TextEditingController _depreciation;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: AppSettingsService.vehicleName);
+    _consumption = TextEditingController(text: AppSettingsService.fuelConsumptionLPer100Km.toString());
+    _fuelPrice = TextEditingController(text: AppSettingsService.fuelPricePerLiter.toString());
+    _maintenance = TextEditingController(text: AppSettingsService.maintenanceCostPerKm.toString());
+    _depreciation = TextEditingController(text: AppSettingsService.depreciationCostPerKm.toString());
+  }
+
+  @override
+  void dispose() {
+    _name.dispose(); _consumption.dispose(); _fuelPrice.dispose();
+    _maintenance.dispose(); _depreciation.dispose();
+    super.dispose();
+  }
+
+  Widget _field(String label, TextEditingController controller, {String? suffix}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: TextField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: label,
+          suffixText: suffix,
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    final consumption = double.tryParse(_consumption.text.trim().replaceAll(',', '.'));
+    final fuelPrice = double.tryParse(_fuelPrice.text.trim().replaceAll(',', '.'));
+    final maintenance = double.tryParse(_maintenance.text.trim().replaceAll(',', '.'));
+    final depreciation = double.tryParse(_depreciation.text.trim().replaceAll(',', '.'));
+    if (consumption == null || fuelPrice == null || maintenance == null || depreciation == null ||
+        !consumption.isFinite || !fuelPrice.isFinite || !maintenance.isFinite || !depreciation.isFinite ||
+        consumption <= 0 || consumption > 30 || fuelPrice < 0 || maintenance < 0 || depreciation < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('مقادیر هزینه را بررسی کن؛ مصرف سوخت باید بین ۰ تا ۳۰ و بقیه مقادیر نامنفی باشند.')),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    await AppSettingsService.setVehicleCostProfile(
+      vehicleName: _name.text.trim(),
+      fuelConsumptionLPer100Km: consumption,
+      fuelPricePerLiter: fuelPrice,
+      maintenanceCostPerKm: maintenance,
+      depreciationCostPerKm: depreciation,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('پروفایل هزینه موتور ذخیره شد؛ محاسبه سود خالص فعال شد.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(children: [
+      _field('نام یا مدل موتور (اختیاری)', _name),
+      _field('مصرف سوخت در ۱۰۰ کیلومتر', _consumption, suffix: 'لیتر'),
+      _field('قیمت هر لیتر سوخت', _fuelPrice, suffix: 'تومان'),
+      _field('هزینه تعمیر و نگهداری هر کیلومتر', _maintenance, suffix: 'تومان'),
+      _field('استهلاک هر کیلومتر', _depreciation, suffix: 'تومان'),
+      const Padding(
+        padding: EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          'این ارقام فقط روی همین گوشی ذخیره می‌شوند. قیمت سوخت و هزینه‌های موتور را مطابق شرایط واقعی خودت وارد کن.',
+          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+      ),
+      SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'در حال ذخیره...' : 'ذخیره هزینه‌های موتور'),
+        ),
+      ),
+    ]);
+  }
+}
+''',
+    encoding="utf-8",
+)
+
+print("Added explicit motorcycle cost settings and daily net-income deductions.")
