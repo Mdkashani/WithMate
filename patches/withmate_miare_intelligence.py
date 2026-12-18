@@ -918,10 +918,8 @@ replace_once("lib/overlay/profitability_overlay.dart",
   String? _workAreaDetectedNeighborhood;""",
 "overlay GPS-vs-selected-area state")
 replace_once("lib/overlay/profitability_overlay.dart",
-"""_distanceKm = _parseNumber(data['distanceKm']?.toString());
-_rank = null;""",
-"""_distanceKm = _parseNumber(data['distanceKm']?.toString());
-_workAreaMatch = data['workAreaMatch'] as bool?;
+"""_rank = null;""",
+"""_workAreaMatch = data['workAreaMatch'] as bool?;
 _workAreaDetectedNeighborhood = data['workAreaDetectedNeighborhood'] as String?;
 _rank = null;""",
 "receive selected-area GPS check")
