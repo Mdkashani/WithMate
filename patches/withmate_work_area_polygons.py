@@ -105,11 +105,43 @@ new=r'''            _Question(
 old = old.replace("Text('محدوده انتخابی: ' + _areaController.text.trim(),", "Text('محدوده انتخابی: " + chr(36) + "{_areaController.text.trim()}',")
 replace_once(daily,old,new,'daily polygon selector')
 
-map='lib/screens/map_screen.dart'
-replace_once(map,"import '../services/app_settings_service.dart';",
-"import '../services/app_settings_service.dart';\nimport '../services/work_area_store.dart';\nimport 'work_area_editor_screen.dart';",'map imports')
-replace_once(map,"      appBar: AppBar(title: Text(strings.smartMap)),",
-"      appBar: AppBar(title: Text(strings.smartMap), actions: [IconButton(\n        tooltip: 'مدیریت محدوده‌های کاری', icon: const Icon(Icons.layers_outlined),\n        onPressed: () async { await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WorkAreaManagerScreen())); if (mounted) setState(() {}); },\n      )]),",'map manager entry point')
-replace_once(map,"          mapKey: _mapKey, controller: _controller,\n",
-"            controller: _controller,\n            polygons: WorkAreaStore.all().map((area) => NeshanPolygon(\n              id: area.id,\n              coordinates: area.points.map((point) => LatLng(point.latitude, point.longitude)).toList(),\n              fillColor: area.id == WorkAreaStore.todayId ? AppColors.primaryTeal : AppColors.accentOrange,\n              fillOpacity: area.id == WorkAreaStore.todayId ? 0.24 : 0.10,\n              strokeColor: area.id == WorkAreaStore.todayId ? AppColors.primaryTeal : AppColors.accentOrange,\n              strokeWidth: area.id == WorkAreaStore.todayId ? 3 : 2,\n            )).toList(),\n            config: NeshanMapConfig(",'map polygon overlays')
-print('Integrated polygon selector and map overlays.')
+map_path='lib/screens/map_screen.dart'
+map_file=root/map_path
+map_source=map_file.read_text(encoding='utf-8')
+if "import 'work_area_editor_screen.dart';" not in map_source:
+    anchor="import '../services/app_settings_service.dart';"
+    if anchor not in map_source: raise SystemExit('Work-area patch anchor missing: map settings import')
+    map_source=map_source.replace(anchor,anchor+"\nimport '../services/work_area_store.dart';\nimport 'work_area_editor_screen.dart';",1)
+elif "import '../services/work_area_store.dart';" not in map_source:
+    anchor="import '../services/app_settings_service.dart';"
+    map_source=map_source.replace(anchor,anchor+"\nimport '../services/work_area_store.dart';",1)
+
+if "WorkAreaManagerScreen()" not in map_source:
+    old_appbar="appBar: AppBar(title: Text(strings.smartMap)),"
+    new_appbar="""appBar: AppBar(title: Text(strings.smartMap), actions: [IconButton(
+        tooltip: 'مدیریت محدوده‌های کاری', icon: const Icon(Icons.layers_outlined),
+        onPressed: () async { await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WorkAreaManagerScreen())); if (mounted) setState(() {}); },
+      )]),"""
+    if old_appbar in map_source:
+        map_source=map_source.replace(old_appbar,new_appbar,1)
+    else:
+        raise SystemExit('Work-area patch anchor missing: map app bar')
+
+if "polygons: WorkAreaStore.all().map" not in map_source:
+    widget=map_source.find('NeshanMap(')
+    key_line=map_source.find('mapKey:',widget)
+    if widget<0 or key_line<0: raise SystemExit('Work-area patch anchor missing: Neshan map widget')
+    line_end=map_source.find('\n',key_line)
+    if line_end<0: raise SystemExit('Work-area patch anchor missing: Neshan map key line')
+    polygons="""            polygons: WorkAreaStore.all().map((area) => NeshanPolygon(
+              id: area.id,
+              coordinates: area.points.map((point) => LatLng(point.latitude, point.longitude)).toList(),
+              fillColor: area.id == WorkAreaStore.todayId ? AppColors.primaryTeal : AppColors.accentOrange,
+              fillOpacity: area.id == WorkAreaStore.todayId ? 0.24 : 0.10,
+              strokeColor: area.id == WorkAreaStore.todayId ? AppColors.primaryTeal : AppColors.accentOrange,
+              strokeWidth: area.id == WorkAreaStore.todayId ? 3 : 2,
+            )).toList(),
+"""
+    map_source=map_source[:line_end+1]+polygons+map_source[line_end+1:]
+map_file.write_text(map_source,encoding='utf-8')
+print('Integrated polygon selector, management entry point and map overlays.')
