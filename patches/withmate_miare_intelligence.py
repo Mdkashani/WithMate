@@ -1482,7 +1482,7 @@ replace_once("lib/overlay/profitability_overlay.dart",
 replace_once("lib/overlay/profitability_overlay.dart",
 """            Text(t.overlayFareLabel + ' ' + fare!.toInt().toString() + ' ' + t.toman,
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),""",
-"""            Text('\${t.overlayFareLabel} \${fare!.toInt()} \${t.toman}',
+"""            Text(t.overlayFareLabel + ' ' + fare!.toInt().toString() + ' ' + t.toman,
                 style: const TextStyle(color: Colors.white70, fontSize: 11)),
             Text(
               netCostConfigured ? 'ارزیابی بر اساس سود پس از هزینه موتور' : 'ارزیابی ناخالص؛ هزینه موتور تنظیم نشده',
