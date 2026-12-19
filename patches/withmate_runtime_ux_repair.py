@@ -401,17 +401,36 @@ new_confirm = """  Future<void> _confirmTap(ExtractedTextBlock block, Size scree
         'yRatio': yRatio,
       });
 
+      _selectedOfferFields[_confirmField] = block.text.trim();
       if (!mounted) return;
-      setState(() {
-        if (_confirmField == 'origin') {
-          _confirmField = 'destination';
-        } else if (_confirmField == 'destination') {
-          _confirmField = 'fare';
-        } else {
+      if (_confirmField == 'origin') {
+        setState(() => _confirmField = 'destination');
+      } else if (_confirmField == 'destination') {
+        setState(() => _confirmField = 'fare');
+      } else {
+        await FlutterOverlayWindow.shareData({
+          'type': 'confirmedOffer',
+          'package': _confirmPackage,
+          'origin': _selectedOfferFields['origin'],
+          'destination': _selectedOfferFields['destination'],
+          'fare': _selectedOfferFields['fare'],
+        });
+        if (!mounted) return;
+        setState(() {
+          _origin = _selectedOfferFields['origin'];
+          _destination = _selectedOfferFields['destination'];
+          _fare = _parseNumber(_selectedOfferFields['fare']);
+          _etaMinutes = null;
+          _distanceKm = null;
+          _pickupEtaMinutes = null;
+          _routeStatus = null;
+          _routeMessage = null;
+          _routePoints = [];
+          _rank = null;
           _confirmPackage = null;
           _confirmBlocks = null;
-        }
-      });
+        });
+      }
     } catch (error) {
       if (mounted) {
         setState(() => _confirmError =
@@ -452,8 +471,8 @@ if "const fa = '۰۱۲۳۴۵۶۷۸۹';" not in overlay:
 
 # Reset transient state whenever a fresh template-learning prompt arrives.
 overlay = overlay.replace(
-    "_confirmField = 'origin';\n        });",
-    "_confirmField = 'origin';\n          _confirmBusy = false;\n          _confirmError = null;\n        });",
+    "_confirmField = 'origin';\n          _selectedOfferFields.clear();",
+    "_confirmField = 'origin';\n          _selectedOfferFields.clear();\n          _confirmBusy = false;\n          _confirmError = null;",
     1,
 )
 
