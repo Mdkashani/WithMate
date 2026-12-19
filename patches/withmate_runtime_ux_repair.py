@@ -104,7 +104,7 @@ new_load = """  bool _routeLoading = false;
         _stops = stops;
         _route = null;
         _loading = false;
-        _routeLoading = stops.isNotEmpty;
+        _routeLoading = _mapKey.isNotEmpty && stops.isNotEmpty;
         _complete = false;
         _message = stops.isEmpty ? 'هنوز مقصد فعالی ثبت نشده است.' : null;
         _mapError = _mapKey.isEmpty
