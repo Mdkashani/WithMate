@@ -18,11 +18,11 @@ checks = {
     ),
     "non-blocking map state": (
         "lib/screens/map_screen.dart",
-        "_routeLoading = true",
+        "_routeLoading = stops.isNotEmpty",
     ),
     "map key error shown": (
         "lib/screens/map_screen.dart",
-        "کلید نقشه نشان در این نسخه تنظیم نشده است.",
+        "کلید Web نقشه نشان تنظیم نشده است.",
     ),
     "manual recenter action": (
         "lib/screens/map_screen.dart",
