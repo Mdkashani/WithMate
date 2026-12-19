@@ -378,7 +378,7 @@ if "bool _confirmBusy = false;" not in overlay:
 start_confirm = overlay.index("  Future<void> _confirmTap(")
 end_confirm = overlay.index("\n  /// Reason is", start_confirm)
 new_confirm = """  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
-    if (_confirmBusy) return;
+    if (_confirmBusy || _confirmPackage == null) return;
     final value = block.text.trim();
     if (value.isEmpty) return;
     setState(() {
