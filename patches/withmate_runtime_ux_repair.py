@@ -378,47 +378,85 @@ if "bool _confirmBusy = false;" not in overlay:
 start_confirm = overlay.index("  Future<void> _confirmTap(")
 end_confirm = overlay.index("\n  /// Reason is", start_confirm)
 new_confirm = """  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
-    if (_confirmBusy || _confirmPackage == null) return;
+    if (_confirmBusy) return;
+    final value = block.text.trim();
+    if (value.isEmpty) return;
     setState(() {
       _confirmBusy = true;
       _confirmError = null;
     });
+
+    final field = _confirmField;
+    final package = _confirmPackage ?? 'unknown';
     final xRatio = (block.left + block.right) / 2 / screenSize.width;
     final yRatio = (block.top + block.bottom) / 2 / screenSize.height;
+    final shouldLearn = field != 'destination' || _selectedDestinations.isEmpty;
+    var finished = false;
 
     try {
-      await _templateLearning.confirmField(
-        appPackage: _confirmPackage!,
-        fieldType: _confirmField,
-        xRatio: xRatio,
-        yRatio: yRatio,
-      );
-      await FlutterOverlayWindow.shareData({
-        'type': 'templateFieldConfirmed',
-        'package': _confirmPackage,
-        'fieldType': _confirmField,
-        'xRatio': xRatio,
-        'yRatio': yRatio,
-      });
-
-      _selectedOfferFields[_confirmField] = block.text.trim();
-      if (!mounted) return;
-      if (_confirmField == 'origin') {
+      if (field == 'origin') {
+        _selectedOfferFields['origin'] = value;
         setState(() => _confirmField = 'destination');
-      } else if (_confirmField == 'destination') {
-        setState(() => _confirmField = 'fare');
-      } else {
         await FlutterOverlayWindow.shareData({
-          'type': 'confirmedOffer',
-          'package': _confirmPackage,
-          'origin': _selectedOfferFields['origin'],
-          'destination': _selectedOfferFields['destination'],
-          'fare': _selectedOfferFields['fare'],
+          'type': 'offerDraft',
+          'package': package,
+          'origin': value,
+          'destinations': _selectedDestinations,
         });
-        if (!mounted) return;
+      } else if (field == 'destination') {
         setState(() {
-          _origin = _selectedOfferFields['origin'];
-          _destination = _selectedOfferFields['destination'];
+          if (!_selectedDestinations.contains(value)) {
+            _selectedDestinations.add(value);
+          }
+        });
+        await FlutterOverlayWindow.shareData({
+          'type': 'offerDraft',
+          'package': package,
+          'origin': _selectedOfferFields['origin'],
+          'destinations': List<String>.from(_selectedDestinations),
+        });
+      } else {
+        _selectedOfferFields['fare'] = value;
+        final stops = List<String>.from(_selectedDestinations);
+        final payload = {
+          'package': package,
+          'origin': _selectedOfferFields['origin'],
+          'destination': stops.join(' ← '),
+          'destinations': stops,
+          'fare': value,
+        };
+        await FlutterOverlayWindow.shareData({'type': 'offerDraft', ...payload});
+        await FlutterOverlayWindow.shareData({'type': 'confirmedOffer', ...payload});
+        finished = true;
+      }
+
+      if (shouldLearn && package != 'unknown') {
+        try {
+          await _templateLearning.confirmField(
+            appPackage: package,
+            fieldType: field,
+            xRatio: xRatio,
+            yRatio: yRatio,
+          );
+          await FlutterOverlayWindow.shareData({
+            'type': 'templateFieldConfirmed',
+            'package': package,
+            'fieldType': field,
+            'xRatio': xRatio,
+            'yRatio': yRatio,
+          });
+        } catch (learningError) {
+          if (mounted) {
+            setState(() => _confirmError =
+                'ثبت الگوی تشخیص انجام نشد؛ انتخاب فعلی حفظ شد.');
+          }
+        }
+      }
+
+      if (finished && mounted) {
+        final stops = List<String>.from(_selectedDestinations);
+        setState(() {
+          _destination = stops.join(' ← ');
           _fare = _parseNumber(_selectedOfferFields['fare']);
           _etaMinutes = null;
           _distanceKm = null;
@@ -426,10 +464,12 @@ new_confirm = """  Future<void> _confirmTap(ExtractedTextBlock block, Size scree
           _routeStatus = null;
           _routeMessage = null;
           _routePoints = [];
+          _routeStopPoints = [];
           _rank = null;
           _confirmPackage = null;
           _confirmBlocks = null;
         });
+        _setMode(OverlayPanelMode.analysis);
       }
     } catch (error) {
       if (mounted) {
@@ -439,6 +479,25 @@ new_confirm = """  Future<void> _confirmTap(ExtractedTextBlock block, Size scree
     } finally {
       if (mounted) setState(() => _confirmBusy = false);
     }
+  }
+
+  void _continueDestinationSelection() {
+    final origin = _selectedOfferFields['origin']?.trim();
+    if (origin == null || origin.isEmpty || _selectedDestinations.isEmpty) {
+      setState(() => _confirmField =
+          origin == null || origin.isEmpty ? 'origin' : 'destination');
+      return;
+    }
+    setState(() {
+      _selectedOfferFields['destination'] = _selectedDestinations.join(' ← ');
+      _confirmField = 'fare';
+    });
+    FlutterOverlayWindow.shareData({
+      'type': 'offerDraft',
+      'package': _confirmPackage ?? 'unknown',
+      'origin': origin,
+      'destinations': List<String>.from(_selectedDestinations),
+    });
   }
 """
 overlay = overlay[:start_confirm] + new_confirm + overlay[end_confirm:]
@@ -487,11 +546,27 @@ overlay = overlay.replace(
     "  final String activeField;\n  final bool busy;\n  final String? error;\n  final Future<void> Function(ExtractedTextBlock block, Size screenSize) onTap;",
     1,
 )
-overlay = overlay.replace(
-    "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap});",
-    "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.busy, required this.error, required this.onTap});",
-    1,
-)
+const oldPanelCtor = """  const _ConfirmationPanel({
+    required this.blocks, required this.activeField, required this.onTap,
+    required this.selectedDestinations, required this.onContinue,
+  });""";
+const newPanelCtor = """  const _ConfirmationPanel({
+    required this.blocks, required this.activeField, required this.onTap,
+    required this.selectedDestinations, required this.onContinue,
+    required this.busy, required this.error,
+  });""";
+if (newPanelCtor.trim() not in overlay) {
+  if (oldPanelCtor.trim() in overlay) {
+    overlay = overlay.replace(oldPanelCtor, newPanelCtor, 1);
+  } else {
+    overlay = overlay.replace(
+      "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap});",
+      "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap, required this.selectedDestinations, required this.onContinue, required this.busy, required this.error});",
+      1,
+    );
+  }
+}
+overlay = overlay.replace("onPressed: onContinue,", "onPressed: busy ? null : onContinue,", 1)
 overlay = overlay.replace(
     "          const SizedBox(height: AppSpacing.sm),\n          ConstrainedBox(",
     """          if (error != null) ...[
