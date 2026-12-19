@@ -18,7 +18,7 @@ checks = {
     ),
     "non-blocking map state": (
         "lib/screens/map_screen.dart",
-        "_routeLoading = stops.isNotEmpty",
+        "_routeLoading = _mapKey.isNotEmpty && stops.isNotEmpty",
     ),
     "map key error shown": (
         "lib/screens/map_screen.dart",
