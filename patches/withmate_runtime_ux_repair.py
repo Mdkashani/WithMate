@@ -261,3 +261,72 @@ class _RouteInfoCard extends StatelessWidget {""",
 map_path.write_text(map_source, encoding="utf-8")
 
 print("Applied interactive overlay, bounded GPS, and non-blocking map startup.")
+
+
+# 4. Give the dashboard a real branded hero surface, not only a recoloured
+# theme. Keep the existing navigation and business logic unchanged.
+dashboard_path = root / "lib/screens/dashboard_screen.dart"
+dashboard = dashboard_path.read_text(encoding="utf-8")
+logo_import = "import '../widgets/withmate_logo.dart';"
+if logo_import not in dashboard:
+    anchor = "import '../utils/constants.dart';"
+    if anchor not in dashboard:
+        raise SystemExit("Dashboard design anchor missing: constants import")
+    dashboard = dashboard.replace(anchor, anchor + "\n" + logo_import, 1)
+old_welcome = "Text(strings.welcomeMessage, style: TextStyle(color: onBg, fontSize: 16)),"
+new_welcome = """Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.darkNavy, AppColors.primaryTeal],
+                  begin: Alignment.centerRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryTeal.withOpacity(0.18),
+                    blurRadius: 18,
+                    offset: const Offset(0, 7),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          strings.dashboardTitle,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          strings.welcomeMessage,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const WithMateLogo(size: 62),
+                ],
+              ),
+            ),"""
+if new_welcome not in dashboard:
+    if old_welcome not in dashboard:
+        raise SystemExit("Dashboard design anchor missing: welcome header")
+    dashboard = dashboard.replace(old_welcome, new_welcome, 1)
+dashboard_path.write_text(dashboard, encoding="utf-8")
+
+print("Applied interactive overlay, bounded GPS, non-blocking map startup, and branded dashboard hero.")
