@@ -453,6 +453,12 @@ jobs:
           echo "---- NeshanMarker constructor ----"
           find "$HOME/.pub-cache/hosted/pub.dev" -path "*neshan_maps_flutter*" -name neshan_marker.dart -exec sed -n 1,60p {} \; || true
 
+      - name: Apply and verify runtime UX repairs
+        run: |
+          python3 -m py_compile patches/withmate_runtime_ux_repair.py patches/test_withmate_runtime_ux_repair.py
+          python3 patches/withmate_runtime_ux_repair.py "$PROJECT_DIR"
+          python3 patches/test_withmate_runtime_ux_repair.py "$PROJECT_DIR"
+
       - name: flutter analyze (errors fail the build)
         working-directory: ${{ env.PROJECT_DIR }}
         
