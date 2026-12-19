@@ -330,3 +330,139 @@ if new_welcome not in dashboard:
 dashboard_path.write_text(dashboard, encoding="utf-8")
 
 print("Applied interactive overlay, bounded GPS, non-blocking map startup, and branded dashboard hero.")
+
+
+# 5. Make the field-confirmation interaction recoverable. A Hive/bridge
+# exception must be visible instead of leaving the bubble looking dead.
+overlay_path = root / "lib/overlay/profitability_overlay.dart"
+overlay = overlay_path.read_text(encoding="utf-8")
+if "bool _confirmBusy = false;" not in overlay:
+    anchor = "  String _confirmField = 'origin';"
+    if anchor not in overlay:
+        raise SystemExit("Overlay confirmation state anchor missing")
+    overlay = overlay.replace(
+        anchor,
+        anchor + "\n  bool _confirmBusy = false;\n  String? _confirmError;",
+        1,
+    )
+
+start_confirm = overlay.index("  Future<void> _confirmTap(")
+end_confirm = overlay.index("\n  /// Reason is", start_confirm)
+new_confirm = """  Future<void> _confirmTap(ExtractedTextBlock block, Size screenSize) async {
+    if (_confirmBusy || _confirmPackage == null) return;
+    setState(() {
+      _confirmBusy = true;
+      _confirmError = null;
+    });
+    final xRatio = (block.left + block.right) / 2 / screenSize.width;
+    final yRatio = (block.top + block.bottom) / 2 / screenSize.height;
+
+    try {
+      await _templateLearning.confirmField(
+        appPackage: _confirmPackage!,
+        fieldType: _confirmField,
+        xRatio: xRatio,
+        yRatio: yRatio,
+      );
+      await FlutterOverlayWindow.shareData({
+        'type': 'templateFieldConfirmed',
+        'package': _confirmPackage,
+        'fieldType': _confirmField,
+        'xRatio': xRatio,
+        'yRatio': yRatio,
+      });
+
+      if (!mounted) return;
+      setState(() {
+        if (_confirmField == 'origin') {
+          _confirmField = 'destination';
+        } else if (_confirmField == 'destination') {
+          _confirmField = 'fare';
+        } else {
+          _confirmPackage = null;
+          _confirmBlocks = null;
+        }
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _confirmError =
+            'ثبت انتخاب انجام نشد. دوباره تلاش کن. (' + error.runtimeType.toString() + ')');
+      }
+    } finally {
+      if (mounted) setState(() => _confirmBusy = false);
+    }
+  }
+"""
+overlay = overlay[:start_confirm] + new_confirm + overlay[end_confirm:]
+
+# Persian and Arabic numerals must parse in the bubble just as they do in
+# the background trip-session service.
+old_parse = """  double? _parseNumber(String? raw) {
+    if (raw == null) return null;
+    final digitsOnly = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    if (digitsOnly.isEmpty) return null;
+    return double.tryParse(digitsOnly);
+  }"""
+new_parse = """  double? _parseNumber(String? raw) {
+    if (raw == null) return null;
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    var normalized = raw;
+    for (var i = 0; i < 10; i++) {
+      normalized = normalized.replaceAll(fa[i], '$i').replaceAll(ar[i], '$i');
+    }
+    normalized = normalized.replaceAll('٬', '').replaceAll(',', '');
+    final digitsOnly = normalized.replaceAll(RegExp(r'[^0-9.]'), '');
+    if (digitsOnly.isEmpty || '.'.allMatches(digitsOnly).length > 1) return null;
+    return double.tryParse(digitsOnly);
+  }"""
+if new_parse not in overlay:
+    if old_parse not in overlay:
+        raise SystemExit("Overlay numeric parser anchor missing")
+    overlay = overlay.replace(old_parse, new_parse, 1)
+
+# Reset transient state whenever a fresh template-learning prompt arrives.
+overlay = overlay.replace(
+    "_confirmField = 'origin';\n        });",
+    "_confirmField = 'origin';\n          _confirmBusy = false;\n          _confirmError = null;\n        });",
+    1,
+)
+
+# Pass busy/error state into the prompt panel.
+overlay = overlay.replace(
+    "activeField: _confirmField,\n                onTap: _confirmTap,",
+    "activeField: _confirmField,\n                busy: _confirmBusy,\n                error: _confirmError,\n                onTap: _confirmTap,",
+    1,
+)
+overlay = overlay.replace(
+    "  final String activeField;\n  final Future<void> Function(ExtractedTextBlock block, Size screenSize) onTap;",
+    "  final String activeField;\n  final bool busy;\n  final String? error;\n  final Future<void> Function(ExtractedTextBlock block, Size screenSize) onTap;",
+    1,
+)
+overlay = overlay.replace(
+    "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap});",
+    "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.busy, required this.error, required this.onTap});",
+    1,
+)
+overlay = overlay.replace(
+    "          const SizedBox(height: AppSpacing.sm),\n          ConstrainedBox(",
+    """          if (error != null) ...[
+            const SizedBox(height: 6),
+            Text(error!, style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 10)),
+          ],
+          if (busy) ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(minHeight: 3, color: AppColors.accentOrange),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          ConstrainedBox(""",
+    1,
+)
+overlay = overlay.replace(
+    "onTap: () => onTap(b, screenSize),",
+    "onTap: busy ? null : () => onTap(b, screenSize),",
+    1,
+)
+overlay_path.write_text(overlay, encoding="utf-8")
+
+print("Added recoverable confirmation taps and Persian-number parsing.")
