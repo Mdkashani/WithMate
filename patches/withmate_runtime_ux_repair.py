@@ -26,15 +26,6 @@ patch(
 # 2. Bound GPS acquisition and preserve a cached fix if a fresh fix is slow.
 location_path = root / "lib/services/location_service.dart"
 location = location_path.read_text(encoding="utf-8")
-old_location = """  static Future<Position?> getCurrentPosition() async {
-    final ok = await ensurePermission();
-    if (!ok) return null;
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-    );
-    await AppSettingsService.setLastKnownLocation(position.latitude, position.longitude);
-    return position;
-  }"""
 new_location = """  static Future<Position?> getCurrentPosition() async {
     Position? cached;
     try {
@@ -54,19 +45,33 @@ new_location = """  static Future<Position?> getCurrentPosition() async {
       ).timeout(const Duration(seconds: 8), onTimeout: () => cached);
       final result = position ?? cached;
       if (result != null) {
-        await AppSettingsService.setLastKnownLocation(
-          result.latitude, result.longitude,
-        );
+        final lat = result.latitude;
+        final lng = result.longitude;
+        if (!lat.isFinite || !lng.isFinite ||
+            lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          return null;
+        }
+        await AppSettingsService.setLastKnownLocation(lat, lng);
       }
       return result;
     } catch (_) {
       return cached;
     }
   }"""
-if new_location not in location:
-    if old_location not in location:
-        raise SystemExit("Runtime UX anchor not found: bounded GPS lookup")
-    location_path.write_text(location.replace(old_location, new_location, 1), encoding="utf-8")
+location_start = location.index("  static Future<Position?> getCurrentPosition() async {")
+location_end = location.index("\n  static Future<GeoPoint?> getMapCoordinates()", location_start) if "\n  static Future<GeoPoint?> getMapCoordinates()" in location[location_start:] else -1
+if location_end < 0:
+    candidates = [
+        location.find("\n  /// The fallback chain", location_start),
+        location.find("\n  static Future<GeoPoint>", location_start),
+        location.find("\n  static Future<void>", location_start),
+    ]
+    location_end = min([x for x in candidates if x >= 0], default=-1)
+if location_end < 0:
+    raise SystemExit("Runtime UX could not locate the end of getCurrentPosition")
+location = location[:location_start] + new_location + location[location_end:]
+location_path.write_text(location, encoding="utf-8")
+
 
 # 3. Map must render from a cached/manual coordinate immediately. GPS and
 # routing enrich it asynchronously; neither is allowed to hold the map
