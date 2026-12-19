@@ -546,27 +546,29 @@ overlay = overlay.replace(
     "  final String activeField;\n  final bool busy;\n  final String? error;\n  final Future<void> Function(ExtractedTextBlock block, Size screenSize) onTap;",
     1,
 )
-const oldPanelCtor = """  const _ConfirmationPanel({
+old_panel_ctor = """  const _ConfirmationPanel({
     required this.blocks, required this.activeField, required this.onTap,
     required this.selectedDestinations, required this.onContinue,
-  });""";
-const newPanelCtor = """  const _ConfirmationPanel({
+  });"""
+new_panel_ctor = """  const _ConfirmationPanel({
     required this.blocks, required this.activeField, required this.onTap,
     required this.selectedDestinations, required this.onContinue,
     required this.busy, required this.error,
-  });""";
-if (newPanelCtor.trim() not in overlay) {
-  if (oldPanelCtor.trim() in overlay) {
-    overlay = overlay.replace(oldPanelCtor, newPanelCtor, 1);
-  } else {
-    overlay = overlay.replace(
-      "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap});",
-      "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap, required this.selectedDestinations, required this.onContinue, required this.busy, required this.error});",
-      1,
-    );
-  }
-}
-overlay = overlay.replace("onPressed: onContinue,", "onPressed: busy ? null : onContinue,", 1)
+  });"""
+if new_panel_ctor.strip() not in overlay:
+    if old_panel_ctor.strip() in overlay:
+        overlay = overlay.replace(old_panel_ctor, new_panel_ctor, 1)
+    else:
+        overlay = overlay.replace(
+            "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap});",
+            "const _ConfirmationPanel({required this.blocks, required this.activeField, required this.onTap, required this.selectedDestinations, required this.onContinue, required this.busy, required this.error});",
+            1,
+        )
+overlay = overlay.replace(
+    "onPressed: onContinue,",
+    "onPressed: busy ? null : onContinue,",
+    1,
+)
 overlay = overlay.replace(
     "          const SizedBox(height: AppSpacing.sm),\n          ConstrainedBox(",
     """          if (error != null) ...[
