@@ -45,6 +45,10 @@ checks = {
         "const WithMateLogo(size: 62)",
     ),
 
+    "confirmed offer reaches background processor": (
+        "lib/overlay/profitability_overlay.dart",
+        "'type': 'confirmedOffer'",
+    ),
     "overlay confirmation busy guard": (
         "lib/overlay/profitability_overlay.dart",
         "if (_confirmBusy || _confirmPackage == null) return;",
