@@ -44,6 +44,19 @@ checks = {
         "lib/screens/dashboard_screen.dart",
         "const WithMateLogo(size: 62)",
     ),
+
+    "overlay confirmation busy guard": (
+        "lib/overlay/profitability_overlay.dart",
+        "if (_confirmBusy || _confirmPackage == null) return;",
+    ),
+    "overlay confirmation error feedback": (
+        "lib/overlay/profitability_overlay.dart",
+        "_confirmError =",
+    ),
+    "Persian fare digit normalization": (
+        "lib/overlay/profitability_overlay.dart",
+        "const fa = '۰۱۲۳۴۵۶۷۸۹';",
+    ),
 }
 
 missing = []
