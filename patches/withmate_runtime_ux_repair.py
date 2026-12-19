@@ -42,8 +42,8 @@ new_location = """  static Future<Position?> getCurrentPosition() async {
           accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 7),
         ),
-      ).timeout(const Duration(seconds: 8), onTimeout: () => cached);
-      final result = position ?? cached;
+      ).timeout(const Duration(seconds: 8));
+      final result = position;
       if (result != null) {
         final lat = result.latitude;
         final lng = result.longitude;
