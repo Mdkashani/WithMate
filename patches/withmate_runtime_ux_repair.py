@@ -77,121 +77,131 @@ start = map_source.index("  Future<void> _load() async {")
 end = map_source.index("\n  @override\n  Widget build", start)
 new_load = """  bool _routeLoading = false;
   String? _mapError;
-  String? _routeError;
 
   Future<void> _load() async {
+    final storedOrigin = AppSettingsService.currentTripOrigin();
     final cached = AppSettingsService.lastKnownLocation() ??
         AppSettingsService.manualCityCoords() ??
         const GeoPoint(35.6892, 51.3890);
-    final initial = LatLng(cached.latitude, cached.longitude);
-    final realDest = AppSettingsService.currentTripDestination();
-    final destination = realDest != null
-        ? LatLng(realDest.latitude, realDest.longitude)
-        : LatLng(initial.latitude + 0.01, initial.longitude + 0.02);
+    final initial = storedOrigin ?? cached;
+    final initialOrigin = LatLng(initial.latitude, initial.longitude);
+    final storedStops = AppSettingsService.currentTripStops();
+    final legacyDestination = AppSettingsService.currentTripDestination();
+    final stops = storedStops.isNotEmpty ? storedStops :
+        (legacyDestination == null ? <Map<String, dynamic>>[] : [
+          {'order': 1, 'name': AppSettingsService.currentTripDestinationText() ?? 'مقصد',
+           'lat': legacyDestination.latitude, 'lng': legacyDestination.longitude},
+        ]);
 
     if (mounted) {
       setState(() {
-        _origin = initial;
-        _destination = destination;
-        _destinationText = realDest != null
-            ? AppSettingsService.currentTripDestinationText()
-            : null;
-        _usingRealDestination = realDest != null;
+        _origin = initialOrigin;
+        _stops = stops;
+        _route = null;
         _loading = false;
-        _routeLoading = true;
+        _routeLoading = stops.isNotEmpty;
+        _complete = false;
+        _message = stops.isEmpty ? 'هنوز مقصد فعالی ثبت نشده است.' : null;
         _mapError = _mapKey.isEmpty
-            ? 'کلید نقشه نشان در این نسخه تنظیم نشده است.'
+            ? 'کلید Web نقشه نشان تنظیم نشده است.'
             : null;
-        _routeError = null;
       });
     }
-
-    if (_mapKey.isEmpty) {
-      if (mounted) setState(() {
-        _routeLoading = false;
-        _routeError = 'برای نمایش نقشه، کلید Web نشان لازم است.';
-      });
-      return;
-    }
+    if (_mapKey.isEmpty) return;
 
     try {
       await _controller.ready.timeout(const Duration(seconds: 12));
       _controller.moveToLocation(initial.latitude, initial.longitude, zoom: 14);
     } catch (_) {
-      if (mounted) setState(() => _mapError =
-          'نقشه در زمان مجاز آماده نشد؛ اتصال اینترنت و کلید Web نشان را بررسی کن.');
-      if (mounted) setState(() => _routeLoading = false);
+      if (mounted) setState(() {
+        _mapError = 'نقشه در زمان مجاز آماده نشد؛ اتصال اینترنت و کلید Web نشان را بررسی کن.';
+        _routeLoading = false;
+      });
       return;
     }
 
-    // A cached centre is already visible. A fresh GPS fix only recentres it.
-    final position = await LocationService.getCurrentPosition()
-        .timeout(const Duration(seconds: 9), onTimeout: () => null);
-    if (!mounted) return;
-    final origin = position == null
-        ? initial
-        : LatLng(position.latitude, position.longitude);
-    setState(() => _origin = origin);
-    _controller.moveToLocation(origin.latitude, origin.longitude, zoom: 14);
-
-    final latestDestination = AppSettingsService.currentTripDestination();
-    final target = latestDestination == null
-        ? destination
-        : LatLng(latestDestination.latitude, latestDestination.longitude);
-    if (mounted) setState(() {
-      _destination = target;
-      _destinationText = latestDestination == null
-          ? null
-          : AppSettingsService.currentTripDestinationText();
-      _usingRealDestination = latestDestination != null;
-    });
-
-    try {
-      final route = await NeshanService.getRoute(
-        originLat: origin.latitude,
-        originLng: origin.longitude,
-        destLat: target.latitude,
-        destLng: target.longitude,
-      ).timeout(const Duration(seconds: 9));
-      if (!mounted) return;
-      setState(() {
-        _route = route;
-        _routeLoading = false;
-        _routeError = route == null
-            ? 'مسیر دریافت نشد؛ موقعیت و دسترسی سرویس مسیریابی را بررسی کن.'
-            : null;
-      });
-      if (route != null) {
-        final points = route.polylinePoints
-            .map((p) => LatLng(p[0], p[1])).toList();
-        _controller.updatePolylines([
-          NeshanPolyline(
-            id: 'route',
-            coordinates: points.length >= 2 ? points : [origin, target],
-            color: AppColors.primaryTeal,
-            width: 5,
-          ),
-        ]);
+    // Use cached coordinates immediately; ask for a fresh GPS fix without
+    // blocking map startup or losing the rider's last valid location.
+    var origin = initialOrigin;
+    if (storedOrigin == null) {
+      final gps = await LocationService.getCurrentPosition()
+          .timeout(const Duration(seconds: 9), onTimeout: () => null);
+      if (gps != null) {
+        origin = LatLng(gps.latitude, gps.longitude);
+        if (mounted) setState(() => _origin = origin);
+        _controller.moveToLocation(origin.latitude, origin.longitude, zoom: 14);
       }
-    } catch (_) {
-      if (mounted) setState(() {
-        _routeLoading = false;
-        _routeError = 'درخواست مسیر بیش از حد طول کشید؛ نقشه همچنان قابل استفاده است.';
-      });
+    }
+
+    final points = <List<double>>[];
+    var distance = 0.0;
+    var duration = 0.0;
+    var failed = false;
+    var from = origin;
+    for (final stop in stops) {
+      final lat = (stop['lat'] as num?)?.toDouble();
+      final lng = (stop['lng'] as num?)?.toDouble();
+      if (lat == null || lng == null) { failed = true; break; }
+      final to = LatLng(lat, lng);
+      NeshanRoute? leg;
+      try {
+        leg = await NeshanService.getRoute(
+          originLat: from.latitude, originLng: from.longitude,
+          destLat: to.latitude, destLng: to.longitude,
+        ).timeout(const Duration(seconds: 8));
+      } catch (_) {
+        leg = null;
+      }
+      if (leg == null || leg.distanceMeters <= 0 || leg.durationSeconds <= 0) {
+        failed = true;
+        break;
+      }
+      distance += leg.distanceMeters;
+      duration += leg.durationSeconds;
+      for (final p in [...leg.polylinePoints, [to.latitude, to.longitude]]) {
+        if (points.isEmpty || points.last[0] != p[0] || points.last[1] != p[1]) {
+          points.add(p);
+        }
+      }
+      from = to;
+    }
+
+    final route = points.length >= 2 && distance > 0
+        ? NeshanRoute(distanceMeters: distance, durationSeconds: duration, polylinePoints: points)
+        : null;
+    if (!mounted) return;
+    setState(() {
+      _origin = origin;
+      _route = route;
+      _routeLoading = false;
+      _complete = stops.isNotEmpty && route != null && !failed;
+      _message = stops.isEmpty ? 'هنوز مقصد فعالی ثبت نشده است.'
+          : failed ? 'بخشی از مسیر در نشان محاسبه نشد؛ نقشه همچنان قابل استفاده است.' : null;
+    });
+    _controller.clearPolylines();
+    if (route != null) {
+      _controller.updatePolylines([
+        NeshanPolyline(
+          id: 'withmate-multi-stop-route',
+          coordinates: route.polylinePoints.map((p) => LatLng(p[0], p[1])).toList(),
+          color: AppColors.primaryTeal,
+          width: 5,
+        ),
+      ]);
     }
   }
 
   Future<void> _locateMe() async {
-    final position = await LocationService.getCurrentPosition()
+    final gps = await LocationService.getCurrentPosition()
         .timeout(const Duration(seconds: 9), onTimeout: () => null);
     if (!mounted) return;
-    if (position == null) {
+    if (gps == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('موقعیت تازه دریافت نشد؛ آخرین موقعیت ذخیره‌شده نمایش داده می‌شود.')),
       );
       return;
     }
-    final point = LatLng(position.latitude, position.longitude);
+    final point = LatLng(gps.latitude, gps.longitude);
     setState(() => _origin = point);
     try {
       await _controller.ready.timeout(const Duration(seconds: 5));
