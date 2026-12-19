@@ -210,7 +210,7 @@ new_load = """  bool _routeLoading = false;
   }
 """
 map_source = map_source.slice(0, start) + new_load + map_source.slice(end)
-# Add an explicit map-key / map-load error state and a recenter control.
+# Add a map recenter action and honest loading/error states.
 map_source = map_source.replace(
   "appBar: AppBar(title: Text(strings.smartMap)),",
   """appBar: AppBar(
@@ -226,21 +226,35 @@ map_source = map_source.replace(
   1
 )
 map_source = map_source.replace(
-  "if (_loading) const Positioned.fill(child: Center(child: CircularProgressIndicator(color: AppColors.primaryTeal))),",
-  """if (_loading) const Positioned.fill(
-            child: Center(child: CircularProgressIndicator(color: AppColors.primaryTeal)),
+  "        NeshanMap(\n          mapKey:",
+  "        if (_mapKey.isNotEmpty) NeshanMap(\n          mapKey:",
+  1
+)
+loading_anchor = """        if (_loading) const Positioned.fill(
+          child: Center(child: CircularProgressIndicator(color: AppColors.primaryTeal))),"""
+map_source = map_source.replace(
+  loading_anchor,
+  """        if (_mapKey.isEmpty) const Positioned.fill(
+          child: Center(child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('کلید Web نقشه نشان تنظیم نشده است.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white)),
+          )),
+        ),
+        if (_loading) const Positioned.fill(
+          child: Center(child: CircularProgressIndicator(color: AppColors.primaryTeal))),
+        if (_mapError != null) Positioned(
+          top: 12, left: 12, right: 12,
+          child: _MapStatusBanner(message: _mapError!, isError: true),
+        ),
+        if (_routeLoading || _message != null) Positioned(
+          top: _mapError == null ? 12 : 68, left: 12, right: 12,
+          child: _MapStatusBanner(
+            message: _routeLoading ? 'نقشه آماده است؛ در حال محاسبه مسیر...' : _message!,
+            isError: !_routeLoading && _message != null && !_message!.contains('هنوز مقصد'),
           ),
-          if (_mapError != null) Positioned(
-            top: 12, left: 12, right: 12,
-            child: _MapStatusBanner(message: _mapError!, isError: true),
-          ),
-          if (_routeLoading || _routeError != null) Positioned(
-            top: _mapError == null ? 12 : 68, left: 12, right: 12,
-            child: _MapStatusBanner(
-              message: _routeLoading ? 'نقشه آماده است؛ در حال محاسبه مسیر...' : _routeError!,
-              isError: _routeError != null,
-            ),
-          ),""",
+        ),""",
   1
 )
 # The map card remains usable while route data is unavailable.
