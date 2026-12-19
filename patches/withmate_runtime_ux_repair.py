@@ -214,7 +214,7 @@ new_load = """  bool _routeLoading = false;
     } catch (_) {}
   }
 """
-map_source = map_source.slice(0, start) + new_load + map_source.slice(end)
+map_source = map_source[:start] + new_load + map_source[end:]
 # Add a map recenter action and honest loading/error states.
 map_source = map_source.replace(
   "appBar: AppBar(title: Text(strings.smartMap)),",
