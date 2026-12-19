@@ -445,7 +445,7 @@ new_parse = """  double? _parseNumber(String? raw) {
     if (digitsOnly.isEmpty || '.'.allMatches(digitsOnly).length > 1) return null;
     return double.tryParse(digitsOnly);
   }"""
-if new_parse not in overlay:
+if "const fa = '۰۱۲۳۴۵۶۷۸۹';" not in overlay:
     if old_parse not in overlay:
         raise SystemExit("Overlay numeric parser anchor missing")
     overlay = overlay.replace(old_parse, new_parse, 1)
