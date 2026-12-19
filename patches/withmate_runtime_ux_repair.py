@@ -536,6 +536,27 @@ overlay = overlay.replace(
 )
 
 # Pass busy/error state into the prompt panel.
+# Thread the transient state through the expanded multi-stop analysis widget.
+overlay = overlay.replace(
+    "                onContinueDestinationSelection: _continueDestinationSelection,\n                onClose: _closeAnalysis,",
+    "                onContinueDestinationSelection: _continueDestinationSelection,\n                confirmBusy: _confirmBusy,\n                confirmError: _confirmError,\n                onClose: _closeAnalysis,",
+    1,
+)
+overlay = overlay.replace(
+    "  final VoidCallback onContinueDestinationSelection;",
+    "  final VoidCallback onContinueDestinationSelection;\n  final bool confirmBusy;\n  final String? confirmError;",
+    1,
+)
+overlay = overlay.replace(
+    "required this.onContinueDestinationSelection, required this.onClose, required this.onReject,",
+    "required this.onContinueDestinationSelection, required this.confirmBusy, required this.confirmError, required this.onClose, required this.onReject,",
+    1,
+)
+overlay = overlay.replace(
+    "_ConfirmationPanel(blocks: blocks!, activeField: activeField, onTap: onConfirmTap,\n                selectedDestinations: selectedDestinations, onContinue: onContinueDestinationSelection)",
+    "_ConfirmationPanel(blocks: blocks!, activeField: activeField, onTap: onConfirmTap,\n                selectedDestinations: selectedDestinations, onContinue: onContinueDestinationSelection,\n                busy: confirmBusy, error: confirmError)",
+    1,
+)
 overlay = overlay.replace(
     "activeField: _confirmField,\n                onTap: _confirmTap,",
     "activeField: _confirmField,\n                busy: _confirmBusy,\n                error: _confirmError,\n                onTap: _confirmTap,",
