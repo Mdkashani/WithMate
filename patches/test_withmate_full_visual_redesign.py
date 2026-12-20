@@ -20,3 +20,5 @@ for path in (root / 'lib/screens').glob('*.dart'):
         count += wrapped
 assert count >= 10, f'only {count} screens use the visual shell'
 print(f'PASS: premium theme and {count} page scaffold(s) verified.')
+
+# CI regression gate: shared page shell coverage.
