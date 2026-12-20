@@ -459,6 +459,12 @@ jobs:
           python3 patches/withmate_runtime_ux_repair.py "$PROJECT_DIR"
           python3 patches/test_withmate_runtime_ux_repair.py "$PROJECT_DIR"
 
+      - name: Apply full premium Material 3 visual redesign
+        run: |
+          python3 -m py_compile patches/withmate_full_visual_redesign.py patches/test_withmate_full_visual_redesign.py
+          python3 patches/withmate_full_visual_redesign.py "$PROJECT_DIR"
+          python3 patches/test_withmate_full_visual_redesign.py "$PROJECT_DIR"
+
       - name: flutter analyze (errors fail the build)
         working-directory: ${{ env.PROJECT_DIR }}
         
